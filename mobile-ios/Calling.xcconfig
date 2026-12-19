@@ -1,0 +1,4 @@
+// Include in the iOS app target's build settings when generating Info.plist.
+INFOPLIST_KEY_NSCameraUsageDescription = Show your camera to the other participant during video calls.
+INFOPLIST_KEY_NSMicrophoneUsageDescription = Let the other participant hear you during voice and video calls.
+INFOPLIST_KEY_NSLocalNetworkUsageDescription = Reach the calling server on your local network during development.

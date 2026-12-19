@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { io } from 'socket.io-client';
+import { createCalls } from '../live';
 
 // Seed user database matching Vibzz specification
 type Role = 'user' | 'org' | 'celebrity' | 'support' | 'admin';
@@ -117,23 +119,13 @@ export default function VibzzApp() {
   const [route, setRoute] = useState<string>('home');
   const [regDb, setRegDb] = useState<Record<string, UserRecord>>(SEED_USERS);
 
-  const dynamicCelebrities = useMemo(() => {
-    const list = [...CELEBRITIES];
-    Object.entries(regDb).forEach(([, u]) => {
-      if (u.r === 'celebrity' && u.n) {
-        if (!list.some(c => c.name.toLowerCase() === u.n.trim().toLowerCase())) {
-          list.push({
-            name: u.n,
-            tag: 'Creator & Star',
-            caption: 'Exclusive 1-on-1 VIP calls and updates for fans ✨',
-            type: 'Live Stream',
-            rate: 100,
-          });
-        }
-      }
-    });
-    return list;
-  }, [regDb]);
+  const [directory, setDirectory] = useState<{id: string; name: string; online: boolean}[]>([]);
+  const [demoCode, setDemoCode] = useState('');
+  const dynamicCelebrities = directory.map(star => ({
+    ...(star.id === 'celeb-001' ? CELEBRITIES[0] : {
+      type: 'Creator', tag: 'Creator', caption: 'Connect one-to-one', rate: 100
+    }), ...star
+  }));
 
   // Auth inputs
   const [phoneCountry, setPhoneCountry] = useState('+91');
@@ -159,15 +151,6 @@ export default function VibzzApp() {
   // Matchmaking State
   const [isSearching, setIsSearching] = useState(false);
   const [matchMode, setMatchMode] = useState<'Voice' | 'Video'>('Voice');
-  const [activeCall, setActiveCall] = useState<{
-    name: string;
-    type: 'Voice' | 'Video';
-    duration: number;
-    muted: boolean;
-    speaker: boolean;
-    camOff: boolean;
-  } | null>(null);
-
   // Event Booking Modal State
   const [bookEventIndex, setBookEventIndex] = useState(0);
   const [bookTier, setBookTier] = useState(0);
@@ -206,10 +189,6 @@ export default function VibzzApp() {
 
   // Toast timer & video refs
   const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const callTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -219,15 +198,26 @@ export default function VibzzApp() {
     }, 2400);
   };
 
-  // Initialize from localStorage
+  const calls = useRef<ReturnType<typeof createCalls> | null>(null);
+  useEffect(() => {
+    const origin = process.env.NEXT_PUBLIC_CALL_ORIGIN || window.location.protocol + '//' + window.location.hostname + ':4000';
+    calls.current ??= createCalls(io, origin, showToast, setDirectory);
+    calls.current.bind(session);
+    return () => calls.current?.bind(null);
+  }, [session?.token]);
+  useEffect(() => { calls.current?.availability(creatorOnline); }, [creatorOnline, session?.token]);
+
   useEffect(() => {
     setMounted(true);
+    const requested = window.location.hash.slice(1);
+    if (['login', 'signup', 'staff'].includes(requested)) setRoute(requested);
     try {
       const saved = localStorage.getItem('huddle');
       if (saved) {
         const parsed = JSON.parse(saved);
+        parsed.s = JSON.parse(sessionStorage.getItem('vibzz_session') || 'null');
         if (parsed.reg) setRegDb(parsed.reg);
-        if (parsed.s && parsed.s.role && PFX[parsed.s.role as Role]) {
+        if (parsed.s?.token?.split('.').length === 3 && parsed.s.role && PFX[parsed.s.role as Role]) {
           const userRole = parsed.s.role as Role;
           setSession(parsed.s);
           const initialHash = window.location.hash.slice(1);
@@ -255,8 +245,9 @@ export default function VibzzApp() {
   const saveSession = (s: Session | null, newReg?: Record<string, UserRecord>) => {
     setSession(s);
     try {
+      if (s) sessionStorage.setItem('vibzz_session', JSON.stringify(s));
+      else sessionStorage.removeItem('vibzz_session');
       localStorage.setItem('huddle', JSON.stringify({
-        s,
         reg: newReg || regDb,
       }));
     } catch (e) {
@@ -269,81 +260,6 @@ export default function VibzzApp() {
     window.location.hash = targetRoute;
     setRoute(targetRoute);
   };
-
-  // Active call timer
-  useEffect(() => {
-    if (activeCall) {
-      callTimerRef.current = setInterval(() => {
-        setActiveCall((prev) => prev ? { ...prev, duration: prev.duration + 1 } : null);
-      }, 1000);
-    } else {
-      if (callTimerRef.current) clearInterval(callTimerRef.current);
-    }
-    return () => {
-      if (callTimerRef.current) clearInterval(callTimerRef.current);
-    };
-  }, [activeCall !== null]);
-
-  // Real Camera Hardware Lifecycle
-  useEffect(() => {
-    let active = true;
-
-    const initCamera = async () => {
-      if (!activeCall || activeCall.type !== 'Video') return;
-      try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('Camera not supported in this browser');
-          return;
-        }
-
-        let stream: MediaStream;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-            audio: true,
-          });
-        } catch {
-          // Fallback to video only if mic is busy or absent
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode },
-            audio: false,
-          });
-        }
-
-        if (!active) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-
-        localStreamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-        showToast('Live Camera Active 🎥');
-      } catch (err) {
-        console.error('Camera error:', err);
-        showToast('Camera access blocked. Please allow permissions in Chrome.');
-      }
-    };
-
-    if (activeCall && activeCall.type === 'Video') {
-      initCamera();
-    } else {
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach((t) => t.stop());
-        localStreamRef.current = null;
-      }
-    }
-
-    return () => {
-      active = false;
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach((t) => t.stop());
-        localStreamRef.current = null;
-      }
-    };
-  }, [activeCall?.type, facingMode]);
 
   // Close menus on outer click
   useEffect(() => {
@@ -368,7 +284,7 @@ export default function VibzzApp() {
   };
 
   // OTP handlers
-  const handleSendOtp = (mode: 'login' | 'signup' | 'staff') => {
+  const handleSendOtp = async (mode: 'login' | 'signup' | 'staff') => {
     const p = phoneNumber.replace(/\D/g, '');
     if (p.length < 7) {
       showToast('Enter a valid mobile number');
@@ -382,7 +298,7 @@ export default function VibzzApp() {
     const existing = regDb[p];
     const isStaff = existing && ['support', 'admin'].includes(existing.r);
 
-    if (mode === 'login' && (!existing || isStaff)) {
+    if (mode === 'login' && isStaff) {
       showToast('No account found. Please sign up.');
       return;
     }
@@ -395,23 +311,31 @@ export default function VibzzApp() {
       return;
     }
 
+    try {
+      const result = await calls.current!.api('auth/otp/request', { phoneNumber: p }, null);
+      setDemoCode(result.devOtp || '');
+    } catch { return showToast('Cannot reach the sign-in server'); }
     setPendingOtp({
       phone: p,
       mode,
-      name: mode === 'signup' ? signupName.trim() : existing.n,
-      role: mode === 'signup' ? signupRole : existing.r,
+      name: mode === 'signup' ? signupName.trim() : existing?.n || '',
+      role: mode === 'signup' ? signupRole : existing?.r || 'user',
     });
     setOtpValue('');
     setModalType('otp');
   };
 
-  const handleVerifyOtp = () => {
+  const handleVerifyOtp = async () => {
     if (!/^\d{6}$/.test(otpValue)) {
       showToast('Enter all 6 digits');
       return;
     }
     if (!pendingOtp) return;
 
+    let account;
+    try {
+      account = await calls.current!.verify(pendingOtp.phone, otpValue, pendingOtp.role, pendingOtp.name);
+    } catch (e) { return showToast((e as Error).message); }
     let updatedReg = { ...regDb };
     if (pendingOtp.mode === 'signup') {
       updatedReg[pendingOtp.phone] = { r: pendingOtp.role, n: pendingOtp.name };
@@ -419,11 +343,13 @@ export default function VibzzApp() {
     }
 
     const newSession: Session = {
-      token: 'tk' + Date.now(),
-      role: pendingOtp.role,
+      token: account.token,
+      role: ['user','celebrity'].includes(pendingOtp.role)
+        ? account.serverRole === 'CELEBRITY' ? 'celebrity' : 'user'
+        : pendingOtp.role,
       phone: pendingOtp.phone,
-      name: pendingOtp.name,
-      premium: false,
+      name: pendingOtp.name || account.displayName || 'Member',
+      premium: account.premium,
     };
 
     saveSession(newSession, updatedReg);
@@ -437,37 +363,10 @@ export default function VibzzApp() {
     showToast(`Welcome ${newSession.name}!`);
   };
 
-  // Matchmaking simulation
-  const handleStartMatch = () => {
-    setIsSearching(true);
-    setTimeout(() => {
-      setIsSearching(false);
-      setActiveCall({
-        name: 'Random Friend (Kochi)',
-        type: matchMode,
-        duration: 0,
-        muted: false,
-        speaker: true,
-        camOff: false,
-      });
-    }, 2400);
-  };
-
-  // VIP direct call
-  const handleVipCall = (celebIndex: number, type: 'Voice' | 'Video') => {
-    const celeb = dynamicCelebrities[celebIndex];
-    if (!session?.premium) {
-      setModalType('go_premium');
-      return;
-    }
-    setActiveCall({
-      name: celeb.name,
-      type,
-      duration: 0,
-      muted: false,
-      speaker: true,
-      camOff: false,
-    });
+  const handleStartMatch = () => calls.current?.dial(matchMode, null);
+  const handleVipCall = (index: number, mode: 'Voice' | 'Video') => {
+    if (!session?.premium) return setModalType('go_premium');
+    calls.current?.dial(mode, dynamicCelebrities[index]);
   };
 
   // Booking action
@@ -626,7 +525,7 @@ export default function VibzzApp() {
                   <div>• Member: <span className="text-slate-200">9111111111</span> (Anita)</div>
                   <div>• Organizer: <span className="text-slate-200">9222222222</span> (Marine Drive)</div>
                   <div>• Creator: <span className="text-slate-200">9333333333</span> (Riya Menon)</div>
-                  <div className="text-xs text-purple-400 mt-1">Any 6-digit OTP works (e.g. 123456)</div>
+                  <div className="text-xs text-purple-400 mt-1">Use the development code shown after requesting OTP</div>
                 </div>
               </div>
             </div>
@@ -693,7 +592,7 @@ export default function VibzzApp() {
                 <div className="flex flex-col gap-1 mu">
                   <div>• Support Agent: <span className="text-slate-200">9000000001</span></div>
                   <div>• SuperAdmin: <span className="text-slate-200">9000000002</span></div>
-                  <div className="text-xs text-purple-400 mt-1">Any 6-digit OTP works</div>
+                  <div className="text-xs text-purple-400 mt-1">Use the code shown after requesting OTP</div>
                 </div>
               </div>
             </div>
@@ -706,7 +605,7 @@ export default function VibzzApp() {
             <div className="cd">
               <h3>Verify OTP</h3>
               <p className="mu" style={{ margin: 0 }}>
-                Enter the 6-digit code sent to {phoneCountry} {pendingOtp.phone}
+                {demoCode ? 'Development OTP ' + demoCode : 'Enter the code sent to ' + phoneCountry + pendingOtp.phone}
               </p>
               <input
                 className="in otp"
@@ -944,7 +843,7 @@ export default function VibzzApp() {
                       </div>
                       <div>
                         <b>{c.name} <span style={{ color: 'var(--ac)' }}>✔</span></b>
-                        <div className="text-xs mu">₹{c.rate}/min VIP Rate</div>
+                        <div className="text-xs mu">{c.online ? 'Online' : 'Unavailable'}</div>
                       </div>
                     </div>
                     <span className="pill">{c.tag}</span>
@@ -1149,50 +1048,7 @@ export default function VibzzApp() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gap: '12px' }}>
-                {creatorOnline ? (
-                  [
-                    ['Anita Joseph', 'Video', '₹150/min'],
-                    ['Rahul S.', 'Audio', '₹90/min'],
-                  ].map(([fan, type, rate], i) => (
-                    <div key={i} className="cd row sp w">
-                      <div>
-                        <b>{fan}</b>
-                        <div className="mu" style={{ fontSize: '13px' }}>
-                          {type} call · {rate}
-                        </div>
-                      </div>
-                      <div className="row">
-                        <button
-                          className="btn s"
-                          onClick={() => {
-                            setActiveCall({
-                              name: fan,
-                              type: type as any,
-                              duration: 0,
-                              muted: false,
-                              speaker: true,
-                              camOff: false,
-                            });
-                          }}
-                        >
-                          Accept
-                        </button>
-                        <button
-                          className="btn d s"
-                          onClick={() => showToast('Call declined')}
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="cd mu text-center p-6">
-                    You are currently set to busy. Turn on availability to receive incoming fan call requests.
-                  </div>
-                )}
-              </div>
+              <p className="mu">Keep the app open to receive incoming calls.</p>
             </div>
           )}
 
@@ -1432,139 +1288,6 @@ export default function VibzzApp() {
       </div>
 
       {/* -------------------------------------------------------------
-          FULLSCREEN ACTIVE CALL MODAL (Voice & Video)
-      ------------------------------------------------------------- */}
-      {activeCall && (
-        <div className="call">
-          <div className="mu text-sm uppercase tracking-wider">{activeCall.type} Call In Progress</div>
-          <div className="big">{activeCall.name}</div>
-
-          {activeCall.type === 'Voice' ? (
-            /* Audio visualizer wave */
-            <div className="viz">
-              {Array.from({ length: 14 }).map((_, i) => (
-                <b key={i} style={{ animationDelay: `${i * 0.08}s` }} />
-              ))}
-            </div>
-          ) : (
-            /* Interactive Dual Video Stage with Live Camera */
-            <div
-              className="relative w-full max-w-lg h-72 rounded-2xl overflow-hidden mx-auto border border-purple-500/40 flex items-center justify-center shadow-2xl"
-              style={{ background: 'linear-gradient(135deg, #1b1f26, #0e1217)' }}
-            >
-              {/* Remote Peer Stream */}
-              <div className="relative w-full h-full flex items-center justify-center">
-                <div className="text-center">
-                  <div className="w-16 h-16 rounded-full bg-purple-600 mx-auto mb-2 flex items-center justify-center text-xl font-bold shadow-lg shadow-purple-600/50">
-                    {activeCall.name[0]}
-                  </div>
-                  <div className="text-sm font-semibold">{activeCall.name}</div>
-                  <div className="text-xs text-emerald-400 mt-1">720p HD · 30fps Live Peer</div>
-                </div>
-
-                {/* Floating live selfie camera PiP */}
-                <div
-                  className="absolute bottom-3 right-3 w-32 h-24 rounded-xl border-2 border-purple-500 overflow-hidden bg-slate-900 shadow-xl flex items-center justify-center"
-                >
-                  {activeCall.camOff ? (
-                    <div className="text-[10px] text-slate-400 font-medium">Cam Off</div>
-                  ) : (
-                    <video
-                      ref={videoRef}
-                      autoPlay
-                      playsInline
-                      muted
-                      className={`w-full h-full object-cover ${facingMode === 'user' ? '-scale-x-100' : ''}`}
-                    />
-                  )}
-                  <div className="absolute bottom-1 left-1 text-[9px] bg-black/60 px-1 rounded text-white z-10">
-                    You ({facingMode === 'user' ? 'Front' : 'Rear'})
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Call duration timer */}
-          <div className="mu font-mono text-base">
-            {String(Math.floor(activeCall.duration / 60)).padStart(2, '0')}:
-            {String(activeCall.duration % 60).padStart(2, '0')}
-          </div>
-
-          {/* Controls */}
-          <div className="row justify-center gap-3">
-            <button
-              className={`btn g ${activeCall.muted ? 'd' : ''}`}
-              onClick={() => {
-                const nextMuted = !activeCall.muted;
-                setActiveCall({ ...activeCall, muted: nextMuted });
-                if (localStreamRef.current) {
-                  localStreamRef.current.getAudioTracks().forEach((t) => (t.enabled = !nextMuted));
-                }
-                showToast(nextMuted ? 'Microphone muted' : 'Microphone unmuted');
-              }}
-            >
-              {activeCall.muted ? '🎙 Unmute' : '🎙 Mute'}
-            </button>
-
-            {activeCall.type === 'Video' && (
-              <>
-                <button
-                  className={`btn g ${activeCall.camOff ? 'd' : ''}`}
-                  onClick={() => {
-                    const nextCamOff = !activeCall.camOff;
-                    setActiveCall({ ...activeCall, camOff: nextCamOff });
-                    if (localStreamRef.current) {
-                      localStreamRef.current.getVideoTracks().forEach((t) => (t.enabled = !nextCamOff));
-                    }
-                    showToast(nextCamOff ? 'Camera paused' : 'Camera started');
-                  }}
-                >
-                  {activeCall.camOff ? '📷 Start Cam' : '📷 Stop Cam'}
-                </button>
-
-                <button
-                  className="btn g"
-                  onClick={() => {
-                    const nextFacing = facingMode === 'user' ? 'environment' : 'user';
-                    setFacingMode(nextFacing);
-                    showToast('Flipping camera…');
-                  }}
-                >
-                  🔄 Flip
-                </button>
-              </>
-            )}
-
-            <button
-              className={`btn g ${!activeCall.speaker ? 'd' : ''}`}
-              onClick={() => {
-                setActiveCall({ ...activeCall, speaker: !activeCall.speaker });
-                showToast(activeCall.speaker ? 'Speaker disabled' : 'Speaker enabled');
-              }}
-            >
-              🔊 Speaker
-            </button>
-
-            <button
-              className="btn"
-              style={{ background: 'var(--dn)' }}
-              onClick={() => {
-                if (localStreamRef.current) {
-                  localStreamRef.current.getTracks().forEach((t) => t.stop());
-                  localStreamRef.current = null;
-                }
-                setActiveCall(null);
-                showToast('Call ended');
-              }}
-            >
-              End Call
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* -------------------------------------------------------------
           TICKET BOOKING MODAL
       ------------------------------------------------------------- */}
       {modalType === 'booking' && (
@@ -1641,14 +1364,7 @@ export default function VibzzApp() {
             </p>
             <button
               className="btn"
-              onClick={() => {
-                if (session) {
-                  const updated = { ...session, premium: true };
-                  saveSession(updated);
-                  setModalType(null);
-                  showToast('Welcome to Vibzz Premium! ⭐');
-                }
-              }}
+              onClick={() => showToast('A verified subscription is required.')}
             >
               Upgrade — ₹299/month
             </button>

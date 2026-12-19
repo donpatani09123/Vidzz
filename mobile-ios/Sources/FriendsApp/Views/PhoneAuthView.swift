@@ -96,19 +96,22 @@ public struct PhoneAuthView: View {
     }
     
     private func handleAction() {
-        if !isOtpSent {
-            isOtpSent = true
-            otpCode = "123456"
-        } else {
-            let user = User(
-                id: "user-ios-001",
-                phoneNumber: phoneNumber,
-                role: selectedRole,
-                tier: selectedRole == .normal ? .free : .premiumVip,
-                isVerified: true,
-                isBlocked: false
-            )
-            onLoginSuccess(user)
+        guard !isLoading else { return }
+        isLoading = true
+        errorMessage = nil
+        Task { @MainActor in
+            defer { isLoading = false }
+            do {
+                if isOtpSent {
+                    let user = try await network.verifyOtp(phoneNumber: phoneNumber, code: otpCode, role: selectedRole)
+                    onLoginSuccess(user)
+                } else {
+                    otpCode = try await network.requestOtp(phoneNumber: phoneNumber)
+                    isOtpSent = true
+                }
+            } catch {
+                errorMessage = "Check the code and server connection, then try again."
+            }
         }
     }
 }

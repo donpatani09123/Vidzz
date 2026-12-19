@@ -1,6 +1,6 @@
 # Friends & Events Multi-Platform Ecosystem
 
-A complete, production-grade social and event networking ecosystem spanning **Native Android (Kotlin + Jetpack Compose)**, **Native iOS (Swift + SwiftUI)**, **Web Portals (Next.js + Tailwind CSS)**, and **Backend Microservices (Node.js/NestJS + Redis + PostGIS + WebRTC)**.
+See [Live calling setup and tests](CALLING.md) for the current development build and mobile requirements.
 
 ---
 

@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Vibzz | Real voices. Real connections.</title>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>if(location.protocol==='file:')location.replace('http://localhost:4000/'+location.hash)</script>
+  <script src="/socket.io/socket.io.js"></script>
   <style>
     :root {
       --bg: #14171c;
@@ -129,7 +130,13 @@
   <div id="incoming-call-layer"></div>
   <div id="toast"></div>
 
-  <script>
+  <script type="module">
+    import { createCalls } from '/live.js';
+    let directory = [];
+    const calls = createCalls(window.io, location.origin, toast, list => {
+      directory = list;
+      if (location.hash === '#app-vip' && !document.querySelector('#live-call')) route();
+    });
     const $ = s => document.querySelector(s), mem = {};
     const LOGO = '<span class="brand" onclick="location.hash=\'home\'"><svg width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Vibzz logo"><rect width="32" height="32" rx="9" fill="#8b5cf6"/><rect x="6" y="11" width="3.6" height="10" rx="1.8" fill="#fff"/><rect x="11.5" y="6" width="3.6" height="20" rx="1.8" fill="#fff"/><rect x="17" y="9" width="3.6" height="14" rx="1.8" fill="#fff"/><rect x="22.5" y="12" width="3.6" height="8" rx="1.8" fill="#fff"/></svg>Vibzz</span>';
     const SEED = {
@@ -144,11 +151,10 @@
       getSession() {
         try {
           const ss = sessionStorage.getItem('vibzz_session');
-          if (ss) return JSON.parse(ss);
-        } catch (e) {}
-        try {
-          const ls = localStorage.getItem('huddle');
-          if (ls) return JSON.parse(ls).s;
+          if (ss) {
+            const saved = JSON.parse(ss);
+            if (saved.token?.split('.').length === 3) return saved;
+          }
         } catch (e) {}
         return mem.s || null;
       },
@@ -157,11 +163,6 @@
         try {
           if (s) sessionStorage.setItem('vibzz_session', JSON.stringify(s));
           else sessionStorage.removeItem('vibzz_session');
-        } catch (e) {}
-        try {
-          const raw = JSON.parse(localStorage.getItem('huddle') || 'null') || { reg: SEED };
-          raw.s = s;
-          localStorage.setItem('huddle', JSON.stringify(raw));
         } catch (e) {}
       },
       get() {
@@ -179,83 +180,11 @@
         if (d && 's' in d) {
           this.setSession(d.s);
         }
-        try { localStorage.setItem('huddle', JSON.stringify(d)); } catch (e) {}
+        try { localStorage.setItem('huddle', JSON.stringify({ reg: d.reg })); } catch {}
       }
     };
-
-    /* REAL-TIME AUDIO SYNTHESIZER (Ringtone for calls) */
-    const SoundFX = {
-      ctx: null,
-      ringInterval: null,
-      init() {
-        if (!this.ctx) {
-          try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) this.ctx = new AudioCtx();
-          } catch (e) {}
-        }
-      },
-      startRinging() {
-        this.init();
-        this.stopRinging();
-        if (!this.ctx) return;
-        const playTone = () => {
-          try {
-            if (this.ctx.state === 'suspended') this.ctx.resume();
-            const now = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(440, now); // A4 standard ring
-            gain.gain.setValueAtTime(0.08, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 1.2);
-          } catch (e) {}
-        };
-        playTone();
-        this.ringInterval = setInterval(playTone, 2800);
-      },
-      stopRinging() {
-        if (this.ringInterval) {
-          clearInterval(this.ringInterval);
-          this.ringInterval = null;
-        }
-      }
-    };
-
-    /* VIP CALL BROKER (Instant sync between caller and celebrity) */
-    const CALL_CHANNEL = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('vibzz_vip_hub') : null;
 
     const CallBroker = {
-      getPendingCall() {
-        try {
-          const call = JSON.parse(localStorage.getItem('vibzz_pending_call') || 'null');
-          if (call && call.status === 'ringing' && (Date.now() - call.timestamp > 50000)) {
-            this.clearPendingCall();
-            return null;
-          }
-          return call;
-        } catch (e) {
-          return null;
-        }
-      },
-      setPendingCall(call) {
-        try {
-          if (call) {
-            localStorage.setItem('vibzz_pending_call', JSON.stringify(call));
-          } else {
-            localStorage.removeItem('vibzz_pending_call');
-          }
-          localStorage.setItem('vibzz_sync_time', String(Date.now()));
-        } catch (e) {}
-        CALL_CHANNEL?.postMessage({ type: 'CALL_UPDATE', call });
-      },
-      clearPendingCall() {
-        this.setPendingCall(null);
-      },
       saveCustomCreator(creator) {
         try {
           let list = JSON.parse(localStorage.getItem('vibzz_custom_creators') || '[]');
@@ -269,105 +198,8 @@
           localStorage.setItem('vibzz_custom_creators', JSON.stringify(list));
           localStorage.setItem('vibzz_sync_time', String(Date.now()));
         } catch (e) {}
-        CALL_CHANNEL?.postMessage({ type: 'CREATOR_UPDATED', creator });
-      },
-      startCall(caller, celebName, mode, rate, celebPhone) {
-        const call = {
-          id: 'call_' + Date.now(),
-          callerName: caller.name || 'Anita Joseph',
-          callerPhone: caller.phone || '9111111111',
-          celebName: celebName,
-          celebPhone: celebPhone || '',
-          mode: mode, // 'Voice' | 'Video'
-          rate: rate || 150,
-          status: 'ringing', // 'ringing' | 'accepted' | 'declined' | 'cancelled'
-          timestamp: Date.now()
-        };
-        this.setPendingCall(call);
-        this.signalViaPeer(call);
-        return call;
-      },
-      signalViaPeer(call) {
-        if (typeof peerInstance === 'undefined' || !peerInstance || peerInstance.destroyed) return;
-        const targetIds = [];
-        if (call.celebPhone) targetIds.push(getCleanPeerId('vibzz_u', call.celebPhone));
-        if (call.celebName) targetIds.push(getCleanPeerId('vibzz_u', call.celebName));
-        targetIds.forEach(targetId => {
-          try {
-            const conn = peerInstance.connect(targetId, { reliable: true });
-            conn.on('open', () => {
-              conn.send({ type: 'INCOMING_CALL', call });
-            });
-          } catch (e) {}
-        });
-      },
-      acceptCall(callId) {
-        const call = this.getPendingCall();
-        if (call && call.id === callId) {
-          call.status = 'accepted';
-          this.setPendingCall(call);
-          if (typeof peerInstance !== 'undefined' && peerInstance && !peerInstance.destroyed) {
-            try {
-              const callerId = getCleanPeerId('vibzz_u', call.callerPhone || call.callerName);
-              const conn = peerInstance.connect(callerId, { reliable: true });
-              conn.on('open', () => conn.send({ type: 'CALL_ANSWERED', callId }));
-            } catch (e) {}
-          }
-          return call;
-        }
-        return null;
-      },
-      declineCall(callId) {
-        const call = this.getPendingCall();
-        if (call && call.id === callId) {
-          call.status = 'declined';
-          this.setPendingCall(call);
-          if (typeof peerInstance !== 'undefined' && peerInstance && !peerInstance.destroyed) {
-            try {
-              const callerId = getCleanPeerId('vibzz_u', call.callerPhone || call.callerName);
-              const conn = peerInstance.connect(callerId, { reliable: true });
-              conn.on('open', () => conn.send({ type: 'CALL_DECLINED', callId }));
-            } catch (e) {}
-          }
-          setTimeout(() => this.clearPendingCall(), 3000);
-          return call;
-        }
-        return null;
       }
     };
-
-    let peerInstance = null;
-    function getCleanPeerId(prefix, str) {
-      return (prefix + '_' + (str || '').replace(/[^a-zA-Z0-9]/g, '_')).toLowerCase();
-    }
-
-    function initPeerForSession(s) {
-      if (typeof Peer === 'undefined' || !s) return;
-      if (peerInstance && !peerInstance.destroyed) {
-        if (peerInstance._userPhone === s.phone) return;
-        try { peerInstance.destroy(); } catch (e) {}
-      }
-
-      const myPeerId = getCleanPeerId('vibzz_u', s.phone || s.name);
-      try {
-        peerInstance = new Peer(myPeerId, { debug: 0 });
-        peerInstance._userPhone = s.phone;
-        peerInstance.on('connection', conn => {
-          conn.on('data', data => {
-            if (data && data.type === 'INCOMING_CALL') {
-              CallBroker.setPendingCall(data.call);
-              checkIncomingCallForCelebrity();
-              if (location.hash.includes('celebrity-queue')) route();
-            } else if (data && data.type === 'CALL_ANSWERED') {
-              CallBroker.acceptCall(data.callId);
-            } else if (data && data.type === 'CALL_DECLINED') {
-              CallBroker.declineCall(data.callId);
-            }
-          });
-        });
-      } catch (e) {}
-    }
-
     const PFX = { user: 'app', org: 'org', celebrity: 'celebrity', support: 'support', admin: 'admin' };
     const NAV = {
       user: [['match', 'Voice & Video Match'], ['events', 'Events'], ['vip', 'Celebrities']],
@@ -378,66 +210,8 @@
     };
     const home = r => PFX[r] + '-' + NAV[r][0][0];
     const PUB = ['home', 'login', 'signup', 'staff'];
-    let pend = {}, ui = { tier: 0, seats: 1, tk: 0, q: '', f: 'all', online: true, mode: 'Video', camOff: false };
+    let pend = {}, ui = { tier: 0, seats: 1, tk: 0, q: '', f: 'all', online: true, mode: 'Voice' };
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-    // Hardware camera media stream
-    let localStream = null;
-    let currentFacingMode = 'user';
-
-    async function startCamera() {
-      try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          toast('Camera not supported by browser');
-          const p = $('#pipStatus');
-          if (p) p.innerHTML = '<span style="color:var(--dn);font-size:10px">Not supported</span>';
-          return null;
-        }
-
-        // Try getting both video and audio
-        try {
-          localStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: currentFacingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-            audio: true
-          });
-        } catch (errAudio) {
-          // Fallback to video only if microphone is busy or not plugged in
-          localStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: currentFacingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-            audio: false
-          });
-        }
-
-        const vid = document.getElementById('selfieVid');
-        if (vid && localStream) {
-          vid.srcObject = localStream;
-          await vid.play().catch(e => console.warn('Autoplay handled', e));
-        }
-
-        const pipStatus = document.getElementById('pipStatus');
-        if (pipStatus) pipStatus.style.display = 'none';
-
-        toast('Live Camera Active 🎥');
-        return localStream;
-      } catch (err) {
-        console.error('Camera access error:', err);
-        const pipStatus = document.getElementById('pipStatus');
-        if (pipStatus) {
-          pipStatus.innerHTML = '<div style="color:var(--dn);font-size:10px;line-height:1.2;padding:4px">Camera blocked<br><span style="color:#cbd5e1;font-size:9px">Click 🔒 in address bar to Allow</span></div>';
-        }
-        toast('Please allow camera permission in Chrome');
-        return null;
-      }
-    }
-
-    function stopCamera() {
-      if (localStream) {
-        localStream.getTracks().forEach(track => {
-          try { track.stop(); } catch (e) {}
-        });
-        localStream = null;
-      }
-    }
 
     function toast(t) {
       const e = $('#toast');
@@ -454,29 +228,6 @@
     function route() {
       let rawHash = location.hash.slice(1) || 'home';
       const [h, queryStr] = rawHash.split('?');
-      if (queryStr) {
-        const params = new URLSearchParams(queryStr);
-        const asCreator = params.get('as');
-        if (asCreator) {
-          const d = DB.get();
-          let cInfo = (d.reg && d.reg[asCreator]) || null;
-          if (!cInfo) {
-            const celeblist = getCelebrities();
-            const found = celeblist.find(c => c.phone === asCreator || c.name.toLowerCase() === asCreator.toLowerCase());
-            if (found) {
-              cInfo = { r: 'celebrity', n: found.name, phone: found.phone };
-            }
-          }
-          const newS = {
-            token: 'tk_' + Date.now(),
-            role: 'celebrity',
-            name: cInfo ? (cInfo.n || asCreator) : asCreator,
-            phone: (cInfo && cInfo.phone) || asCreator,
-            premium: true
-          };
-          DB.setSession(newS);
-        }
-      }
 
       const d = DB.get(), s = d.s;
       const go = x => { location.replace('#' + x); };
@@ -490,8 +241,7 @@
       modal('');
       scrollTo(0, 0);
       $('#root').innerHTML = s ? shell(s, h) : pub(h);
-      if (s) initPeerForSession(s);
-      checkIncomingCallForCelebrity();
+      calls.bind(s);
     }
     addEventListener('hashchange', route);
 
@@ -503,7 +253,7 @@
       const bar = `<div class="row sp wrap" style="padding:16px 20px;border-bottom:1px solid var(--ln)"><a href="#home" aria-label="Vibzz home">${LOGO}</a><div class="row"><a class="btn g s" href="#login">Log in</a><a class="btn s" href="#signup">Get started</a></div></div>`;
       if (h === 'login' || h === 'staff') {
         const st = h === 'staff';
-        return bar + `<div class="auth"><div class="cd"><h2>${st ? 'Staff sign in' : 'Welcome back'}</h2><p class="mu" style="margin:0">${st ? 'For support and admin team members only.' : 'Sign in with your mobile number.'}</p>${phone()}<button class="btn" data-a="otp" data-m="${h}">Send OTP</button>${st ? '' : `<p class="mu" style="margin:0;font-size:13px">New here? <a href="#signup" style="color:var(--ac)">Create an account</a></p><div class="cd" style="background:rgba(255,255,255,0.02);padding:10px;font-size:12px"><b style="display:block;margin-bottom:4px;color:#cbd5e1">Demo Accounts:</b><div class="mu">9111111111 (Member: Anita Joseph)<br>9333333333 (Creator: Riya Menon)<br>9222222222 (Organizer: Marine Drive)<br><span style="color:var(--ac)">Any 6-digit OTP works (e.g. 123456)</span></div></div>`}${st ? '<div class="cd" style="background:rgba(255,255,255,0.02);padding:10px;font-size:12px"><b style="display:block;margin-bottom:4px;color:#cbd5e1">Staff Logins:</b><div class="mu">9000000001 (Support Agent)<br>9000000002 (SuperAdmin)<br><span style="color:var(--ac)">Any 6-digit OTP works</span></div></div>' : ''}</div></div>`;
+        return bar + `<div class="auth"><div class="cd"><h2>${st ? 'Staff sign in' : 'Welcome back'}</h2><p class="mu" style="margin:0">${st ? 'For support and admin team members only.' : 'Sign in with your mobile number.'}</p>${phone()}<button class="btn" data-a="otp" data-m="${h}">Send OTP</button>${st ? '' : `<p class="mu" style="margin:0;font-size:13px">New here? <a href="#signup" style="color:var(--ac)">Create an account</a></p><div class="cd" style="background:rgba(255,255,255,0.02);padding:10px;font-size:12px"><b style="display:block;margin-bottom:4px;color:#cbd5e1">Demo Accounts:</b><div class="mu">9111111111 (Member: Anita Joseph)<br>9333333333 (Creator: Riya Menon)<br>9222222222 (Organizer: Marine Drive)<br><span style="color:var(--ac)">Use the development code shown after requesting OTP</span></div></div>`}${st ? '<div class="cd" style="background:rgba(255,255,255,0.02);padding:10px;font-size:12px"><b style="display:block;margin-bottom:4px;color:#cbd5e1">Staff Logins:</b><div class="mu">9000000001 (Support Agent)<br>9000000002 (SuperAdmin)<br><span style="color:var(--ac)">Use the code shown after requesting OTP</span></div></div>' : ''}</div></div>`;
       }
       if (h === 'signup') return bar + `<div class="auth"><div class="cd"><h2>Create your account</h2><div id="roles" style="display:grid;gap:8px">${[['user', 'Member', 'Meet people, join events, call creators'], ['org', 'Organizer', 'Host events and sell tickets'], ['celebrity', 'Creator', 'Share media and take VIP calls']].map((r, i) => `<div class="sel ${i ? '' : 'on'}" data-a="role" data-r="${r[0]}"><b>${r[1]}</b><div class="mu" style="font-size:13px">${r[2]}</div></div>`).join('')}</div><input class="in" id="nm" placeholder="Full name or organization">${phone()}<button class="btn" data-a="otp" data-m="signup">Send OTP</button><p class="mu" style="margin:0;font-size:13px">Have an account? <a href="#login" style="color:var(--ac)">Log in</a></p></div></div>`;
       return bar + `<div class="wrap"><div class="hero"><span class="pill ac">Voice · Video · Events · Creators</span><h1 style="margin-top:18px">Real voices.<br><em>Real connections.</em></h1><p class="mu" style="max-width:520px;margin:0 auto 24px">Vibzz lets you meet someone new in voice and video chat, discover local events, and connect 1-on-1 with verified creators.</p><a class="btn" href="#signup">Create free account</a></div>
@@ -536,7 +286,12 @@
 
     function getCelebrities() {
       const d = DB.get();
-      const list = [...DEFAULT_CREATORS];
+      const list = DEFAULT_CREATORS.map(c => ({ ...c, online: false }));
+      for (const star of directory) {
+        const existing = star.id === 'celeb-001' ? list[0] : null;
+        if (existing) Object.assign(existing, star);
+        else list.push({ ...star, role: 'Creator', rate: 100 });
+      }
 
       // Merge from registered users with role 'celebrity'
       if (d && d.reg) {
@@ -609,13 +364,13 @@
           <div class="row sp" style="margin-bottom:14px">
             <div>
               <h2 style="margin:0 0 4px">Celebrity Network</h2>
-              <div class="mu" style="font-size:13px">${celeblist.length} verified creators available for VIP calls</div>
+              <div class="mu" style="font-size:13px">${celeblist.length} creator profiles</div>
             </div>
             ${s.premium ? '<span class="pill ac">⭐ VIP Active</span>' : '<button class="btn s" data-a="premmodal">⭐ Get VIP Pass</button>'}
           </div>
 
           <div class="cd" style="background:rgba(139,92,246,0.08);border:1px dashed var(--ac);padding:12px 14px;margin-bottom:16px;border-radius:12px;font-size:13px">
-            <span style="font-weight:700;color:var(--ac)">💡 Instant VIP Calling:</span> Every verified creator appears here. When you call, their screen rings in real time.
+            <span style="font-weight:700;color:var(--ac)">💡 Instant VIP Calling:</span> Choose an online creator to start a call.
           </div>
 
           ${celeblist.map((c, i) => `
@@ -627,7 +382,7 @@
                   </div>
                   <div>
                     <b>${esc(c.name)} <span style="color:var(--ac)">✔</span></b>
-                    <div class="mu" style="font-size:12px">₹${c.rate}/min VIP Rate · <span style="color:var(--ok);font-weight:600">● Online</span></div>
+                    <div class="mu" style="font-size:12px">VIP · ${c.online ? 'Online' : 'Unavailable'}</div>
                   </div>
                 </div>
                 <span class="pill">${esc(c.role || 'Creator')}</span>
@@ -691,77 +446,10 @@
           </div>
         </div>`;
       },
-      'celebrity-queue': s => {
-        const pending = CallBroker.getPendingCall();
-        const myName = (s.name || '').trim().toLowerCase();
-        const myPhone = (s.phone || '').trim();
-        const cName = (pending?.celebName || '').trim().toLowerCase();
-        const cPhone = (pending?.celebPhone || '').trim();
-        const isForMe = pending && pending.status === 'ringing' && (
-          (cPhone && myPhone && cPhone === myPhone) ||
-          (cName && myName && (cName === myName || cName.includes(myName) || myName.includes(cName))) ||
-          (!cPhone && !cName) ||
-          (s.role === 'celebrity')
-        );
-
-        let liveIncomingBanner = '';
-        if (isForMe && pending) {
-          liveIncomingBanner = `
-          <div class="cd row sp w pulse-ring" style="border:2px solid var(--ac);background:rgba(139,92,246,0.18);margin-bottom:16px;padding:18px">
-            <div>
-              <span class="pill ok" style="font-size:11px;font-weight:700;margin-bottom:6px">🔔 LIVE INCOMING VIP CALL</span>
-              <div style="font-size:20px;font-weight:700;color:#fff">${esc(pending.callerName)}</div>
-              <div class="mu" style="font-size:13px;margin-top:2px">VIP ${pending.mode} Call · ₹${pending.rate}/min</div>
-            </div>
-            <div class="row" style="gap:10px">
-              <button class="btn ok" style="font-size:15px;padding:12px 22px;font-weight:700" data-a="acceptincoming" data-id="${pending.id}">📞 Accept</button>
-              <button class="btn d" style="font-size:15px;padding:12px 18px" data-a="declineincoming" data-id="${pending.id}">Decline</button>
-            </div>
-          </div>`;
-        }
-
-        let queueList = '';
-        if (ui.online) {
-          const queueItems = [
-            { name: 'Anita Joseph', mode: 'Video', rate: 150 },
-            { name: 'Rahul S.', mode: 'Audio', rate: 90 }
-          ];
-
-          queueList = `
-          <div style="display:grid;gap:12px;margin-bottom:18px">
-            ${queueItems.map(item => `
-              <div class="cd row sp w" id="qcard_${esc(item.name.replace(/\s+/g, '_'))}">
-                <div>
-                  <b style="font-size:16px">${esc(item.name)}</b>
-                  <div class="mu" style="font-size:13px;margin-top:2px">${item.mode} call · ₹${item.rate}/min</div>
-                </div>
-                <div class="row" style="gap:8px">
-                  <button class="btn s" style="background:var(--ac);padding:8px 18px;font-weight:600" data-a="acceptcall" data-n="${esc(item.name)}" data-m="${item.mode}" data-id="${pending?.id || ''}">Accept</button>
-                  <button class="btn d s" style="padding:8px 14px" data-a="declinecall" data-n="${esc(item.name)}" data-id="${pending?.id || ''}">Decline</button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-          <div class="cd" style="text-align:center;padding:24px 16px;background:rgba(255,255,255,0.02)">
-            <span class="mu" style="font-size:13px">Want to simulate an incoming call notification?</span><br>
-            <button class="btn g s" style="margin-top:10px" data-a="simulateincoming">⚡ Test Incoming Ringing Modal</button>
-          </div>`;
-        } else {
-          queueList = '<div class="cd mu" style="text-align:center;padding:36px 20px">You are set to busy. Turn on availability above to receive calls.</div>';
-        }
-
-        return `<div class="row sp" style="max-width:580px;margin-bottom:14px">
-          <h2>VIP Call Requests</h2>
-          <div class="row">
-            <span class="mu" style="font-size:13px">${ui.online ? 'Available for calls' : 'Busy'}</span>
-            <button class="tg ${ui.online ? 'on' : ''}" data-a="avail"></button>
-          </div>
-        </div>
-        <div style="max-width:580px">
-          ${liveIncomingBanner}
-          ${queueList}
-        </div>`;
-      },
+      'celebrity-queue': () => `<div class="cd"><h2>VIP calls</h2>
+        <div class="row sp"><span>${ui.online ? 'Available for incoming calls' : 'Busy'}</span>
+        <button class="tg ${ui.online ? 'on' : ''}" data-a="avail" aria-label="Toggle availability"></button></div>
+        <p>Keep the app open to receive calls.</p></div>`,
       'support-desk': () => {
         const T = [['Payment failed', 'Anita J.', 'HD-9812'], ['Cannot connect to call', 'Sam P.', 'HD-9813'], ['Refund request', 'Leena K.', 'HD-9814']];
         return `<div class="desk"><div class="cd"><h3 style="margin-bottom:12px">Open tickets</h3>${T.map((t, i) => `<div class="tk ${ui.tk === i ? 'on' : ''}" data-a="tk" data-i="${i}"><b>${t[0]}</b><div class="mu" style="font-size:13px">${t[1]} · ${t[2]}</div></div>`).join('')}</div><div class="cd" style="display:flex;flex-direction:column"><div class="row sp" style="border-bottom:1px solid var(--ln);padding-bottom:10px;margin-bottom:10px"><h3>${T[ui.tk][0]}</h3><span class="pill">Ticket #${ui.tk + 1}</span></div><div style="flex:1;overflow-y:auto" id="chat"><div class="msg">Hi, I paid for the ticket but did not get SMS confirmation.</div><div class="msg me">Hello! Checking your transaction details now.</div></div><div class="row" style="margin-top:12px"><input class="in" id="ci" placeholder="Type a reply…"><button class="btn" data-a="send">Send</button></div></div><div class="cd" style="display:grid;gap:12px;align-content:start"><h3>${T[ui.tk][1]}</h3><div class="mu" style="font-size:13px;line-height:1.6">Member · +91 91111 11111<br>Joined Sep 2026 · Free plan<br>Device: Android 15 (Chrome)</div><b>Recent calls</b><div class="mu" style="font-size:13px">Voice match · 4m duration<br>Voice match · 11m duration</div><button class="btn g s" data-a="toast" data-t="Account session reset">Reset Account</button><button class="btn g s" data-a="toast" data-t="Refund credited to user wallet">Issue Refund</button><button class="btn d s" data-a="toast" data-t="Escalated to SuperAdmin">Escalate to Admin</button></div></div>`;
@@ -774,222 +462,12 @@
       'admin-approvals': () => `<h2>Approvals &amp; KYC Queue</h2><div style="display:grid;gap:14px;max-width:640px">${[['Kochi Beats Co.', 'Organizer', 'Tax ID & Trade license attached'], ['Arjun Das', 'Creator', 'Official Aadhaar KYC & verified YouTube handle'], ['TechSphere India', 'Organizer', 'Corporate PAN & Infopark registration']].map(a => `<div class="cd row sp w"><div><b>${a[0]}</b><div class="mu" style="font-size:13px">${a[1]} verification · ${a[2]}</div></div><div class="row"><button class="btn s" data-a="toast" data-t="Approved ${esc(a[0])} ✔">Approve</button><button class="btn d s" data-a="toast" data-t="Rejected ${esc(a[0])}">Reject</button></div></div>`).join('')}</div>`
     };
 
-    /* INCOMING CALL BANNER / MODAL FOR CELEBRITY */
-    function checkIncomingCallForCelebrity() {
-      const d = DB.get(), s = d.s;
-      const layer = $('#incoming-call-layer');
-      if (!layer) return;
-
-      if (!s || s.role !== 'celebrity') {
-        layer.innerHTML = '';
-        SoundFX.stopRinging();
-        return;
-      }
-
-      const pending = CallBroker.getPendingCall();
-      if (!pending || pending.status !== 'ringing') {
-        SoundFX.stopRinging();
-        layer.innerHTML = '';
-        return;
-      }
-
-      const myName = (s.name || '').trim().toLowerCase();
-      const myPhone = (s.phone || '').trim();
-      const cName = (pending.celebName || '').trim().toLowerCase();
-      const cPhone = (pending.celebPhone || '').trim();
-
-      const isForMe = (
-        (cPhone && myPhone && cPhone === myPhone) ||
-        (cName && myName && (cName === myName || cName.includes(myName) || myName.includes(cName))) ||
-        (!cPhone && !cName) ||
-        (s.role === 'celebrity')
-      );
-
-      if (isForMe) {
-        SoundFX.startRinging();
-        layer.innerHTML = `
-        <div class="mod" id="incModal">
-          <div class="cd pulse-ring" style="text-align:center;padding:28px 24px;border:2px solid var(--ac);box-shadow:0 0 50px rgba(139,92,246,0.7);max-width:420px;border-radius:18px">
-            <span class="pill ok" style="font-weight:700;font-size:12px;margin-bottom:14px;padding:4px 12px">🔔 INCOMING VIP CALL</span>
-            <div style="width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,var(--ac),#6366f1);margin:0 auto 12px;display:grid;place-items:center;font-size:30px;font-weight:700;box-shadow:0 0 25px rgba(139,92,246,0.6);color:#fff">
-              ${(pending.callerName || 'M')[0]}
-            </div>
-            <h2 style="margin:0 0 6px;font-size:22px">${esc(pending.callerName)}</h2>
-            <div class="mu" style="font-size:14px;margin-bottom:12px">is requesting a 1-on-1 VIP <b>${pending.mode}</b> Call</div>
-            <div style="font-weight:700;color:var(--ok);font-size:16px;margin-bottom:18px">Earn ₹${pending.rate}/minute</div>
-
-            <div class="viz" style="margin-bottom:20px">
-              <b></b><b style="animation-delay:.1s"></b><b style="animation-delay:.2s"></b><b style="animation-delay:.3s"></b><b style="animation-delay:.4s"></b><b style="animation-delay:.5s"></b>
-            </div>
-
-            <div class="row" style="justify-content:center;gap:14px">
-              <button class="btn ok" style="font-size:16px;padding:12px 26px;font-weight:700" data-a="acceptincoming" data-id="${pending.id}">
-                📞 Accept Call
-              </button>
-              <button class="btn d" style="font-size:16px;padding:12px 20px" data-a="declineincoming" data-id="${pending.id}">
-                Decline
-              </button>
-            </div>
-          </div>
-        </div>`;
-      } else {
-        SoundFX.stopRinging();
-        layer.innerHTML = '';
-      }
-    }
-
-    /* OUTGOING CALL SCREEN (For Fan calling a Celebrity) */
-    let callPollTimer = null;
-    let currentOutgoingCall = null;
-
-    function showOutgoingCallScreen(call) {
-      modal('');
-      stopCamera();
-      SoundFX.startRinging();
-      currentOutgoingCall = call;
-
-      const c = document.createElement('div');
-      c.className = 'call';
-      c.id = 'outgoingCallScreen';
-      c.innerHTML = `
-        <div class="mu" style="text-transform:uppercase;font-size:12px;letter-spacing:1px">VIP ${call.mode} Call</div>
-        <div class="big">${esc(call.celebName)}</div>
-        <div class="radar on"><i></i><i></i><i></i><div class="dot">${call.mode === 'Voice' ? '🎙' : '📹'}</div></div>
-        <div style="font-size:17px;font-weight:700;color:var(--ac)" id="outgoingStatusText">Ringing ${esc(call.celebName)}'s device…</div>
-        <p class="mu" style="max-width:400px;margin:0 auto;font-size:13px;line-height:1.6">
-          The call has arrived on the creator's portal.<br>Waiting for them to click <b>Accept</b>.
-        </p>
-
-        <!-- Multi-tab and single-tab helper tools -->
-        <div class="cd" style="max-width:440px;margin:10px auto;background:rgba(255,255,255,0.03);padding:12px;font-size:12px">
-          <b style="display:block;margin-bottom:6px;color:#cbd5e1">Two ways to accept:</b>
-          <div class="mu" style="margin-bottom:8px">1. Open Creator screen in another tab/device:</div>
-          <button class="btn g s" onclick="window.open('#celebrity-queue?as=' + encodeURIComponent('${call.celebPhone || call.celebName}'), '_blank')">📱 Open ${esc(call.celebName)}'s Queue in New Tab</button>
-          <div class="mu" style="margin:8px 0 4px">2. Or test immediate connection directly:</div>
-          <button class="btn ok s" data-a="testanswer" data-id="${call.id}">⚡ Simulate Creator Accept</button>
-        </div>
-
-        <div class="row" style="justify-content:center;gap:12px;margin-top:6px">
-          <button class="btn d" data-a="cancelcall" data-id="${call.id}">Cancel Call</button>
-        </div>`;
-      document.body.appendChild(c);
-
-      function handleCallEndOrDecline(status) {
-        if (!currentOutgoingCall) return;
-        clearInterval(callPollTimer);
-        SoundFX.stopRinging();
-        const celebName = currentOutgoingCall.celebName;
-        const callMode = currentOutgoingCall.mode;
-        currentOutgoingCall = null;
-        $('#outgoingCallScreen')?.remove();
-
-        if (status === 'accepted') {
-          toast(`${celebName} accepted the call! Connecting 🎉`);
-          callUI(celebName, callMode);
-        } else if (status === 'declined') {
-          toast(`${celebName} declined the call`);
-        } else if (status === 'cancelled') {
-          toast('Call cancelled');
-        } else if (status === 'missed') {
-          toast(`No answer from ${celebName}. Call missed.`);
-        }
-      }
-
-      // Fast poll every 250ms
-      clearInterval(callPollTimer);
-      callPollTimer = setInterval(() => {
-        const cur = CallBroker.getPendingCall();
-        if (!cur || cur.status === 'cancelled') {
-          handleCallEndOrDecline('cancelled');
-          return;
-        }
-
-        if (cur.status === 'accepted') {
-          handleCallEndOrDecline('accepted');
-        } else if (cur.status === 'declined') {
-          handleCallEndOrDecline('declined');
-        }
-      }, 250);
-
-      // 30s ringing timeout
-      setTimeout(() => {
-        if (currentOutgoingCall && currentOutgoingCall.id === call.id) {
-          CallBroker.clearPendingCall();
-          handleCallEndOrDecline('missed');
-        }
-      }, 30000);
-    }
-
-    /* ACTIVE CONNECTED CALL SCREEN */
-    let tm;
-    async function callUI(name, type) {
-      modal('');
-      stopCamera();
-      SoundFX.stopRinging();
-      ui.camOff = false;
-
-      $('#outgoingCallScreen')?.remove();
-      $('#call')?.remove();
-
-      const c = document.createElement('div');
-      c.className = 'call';
-      c.id = 'call';
-
-      const isVideo = type === 'Video';
-      const visualStage = isVideo
-        ? `<div class="vid-box" id="vb">
-             <!-- Peer Stage Feed -->
-             <div style="text-align:center;padding:20px;z-index:2">
-               <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--ac),#6366f1);margin:0 auto 10px;display:grid;place-items:center;font-size:26px;font-weight:700;box-shadow:0 0 25px rgba(139,92,246,0.6)">${(name || 'P')[0]}</div>
-               <div style="font-weight:700;font-size:18px">${esc(name)}</div>
-               <div class="row" style="justify-content:center;gap:6px;margin-top:6px">
-                 <span class="pill ok" style="font-size:11px;padding:2px 8px">🟢 Live Video Connected</span>
-                 <span class="mu" style="font-size:11px">720p HD · 30fps</span>
-               </div>
-             </div>
-             <!-- Local User Live Camera PiP Feed -->
-             <div class="vid-pip" id="vpip" title="Your Live Camera Feed">
-               <video id="selfieVid" autoplay playsinline muted></video>
-               <div id="pipStatus" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,23,28,0.88);font-size:10px;text-align:center;padding:4px">Starting camera…</div>
-               <div id="camOffOverlay" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#1b1f26;font-size:10px;color:var(--mu)">Cam Off</div>
-               <div style="position:absolute;bottom:3px;left:4px;font-size:9px;background:rgba(0,0,0,0.6);padding:1px 4px;border-radius:4px;z-index:5">You</div>
-             </div>
-           </div>`
-        : `<div class="viz">${Array.from({ length: 14 }, (_, i) => `<b style="animation-delay:${i * .08}s"></b>`).join('')}</div>`;
-
-      c.innerHTML = `
-        <div class="mu" style="text-transform:uppercase;font-size:12px;letter-spacing:1px">${type} Call Connected</div>
-        <div class="big">${esc(name)}</div>
-        ${visualStage}
-        <div class="mu" id="ct" style="font-family:monospace;font-size:18px">00:00</div>
-        <div class="row" style="justify-content:center;gap:10px">
-          <button class="btn g" data-a="mute">🎙 Mute</button>
-          ${isVideo ? '<button class="btn g" data-a="togglecam">📷 Stop Cam</button><button class="btn g" data-a="flipcam">🔄 Flip</button>' : ''}
-          <button class="btn g" data-a="spk">🔊 Speaker</button>
-          <button class="btn" style="background:var(--dn)" data-a="end">End Call</button>
-        </div>`;
-      document.body.appendChild(c);
-
-      if (isVideo) {
-        await startCamera();
-      }
-
-      let t = 0;
-      clearInterval(tm);
-      tm = setInterval(() => {
-        t++;
-        const e = $('#ct');
-        if (e) e.textContent = String(t / 60 | 0).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
-      }, 1000);
-    }
-
     /* ACTIONS MAP */
     const A = {
       toast: t => toast(t.dataset.t),
       dd: () => $('#dd').classList.toggle('open'),
       out: () => {
-        stopCamera();
-        SoundFX.stopRinging();
+        calls.bind(null);
         DB.setSession(null);
         const d = DB.get();
         d.s = null;
@@ -1001,24 +479,35 @@
         document.querySelectorAll('[data-r]').forEach(e => e.classList.toggle('on', e === t));
         pend.role = t.dataset.r;
       },
-      otp: t => {
+      otp: async t => {
         const p = $('#ph').value.replace(/\D/g, ''), m = t.dataset.m;
         if (p.length < 7) return toast('Enter a valid mobile number');
         if (m === 'signup' && !$('#nm').value.trim()) return toast('Enter your name');
         const d = DB.get(), u = d.reg[p], st = u && ['support', 'admin'].includes(u.r);
-        if (m === 'login' && (!u || st)) return toast('No account found. Please sign up.');
+        if (m === 'login' && st) return toast('No account found. Please sign up.');
         if (m === 'staff' && !st) return toast('Not a staff number');
         if (m === 'signup' && u) return toast('Number already registered. Log in instead.');
         pend = {
           ...pend, p, m,
-          name: m === 'signup' ? $('#nm').value.trim() : u.n,
-          role: m === 'signup' ? (document.querySelector('.sel.on')?.dataset.r || 'user') : u.r
+          name: m === 'signup' ? $('#nm').value.trim() : u?.n,
+          role: m === 'signup' ? (document.querySelector('.sel.on')?.dataset.r || 'user') : u?.r || 'user'
         };
-        modal(`<h3>Verify OTP</h3><p class="mu" style="margin:0">Enter the 6-digit code sent to ${$('#cc').value} ${p}</p><input class="in otp" id="otpv" inputmode="numeric" maxlength="6" placeholder="······" autofocus><button class="btn" data-a="verify">Verify &amp; continue</button><button class="btn g" data-a="close">Cancel</button>`);
+        try {
+          const data = await calls.api('auth/otp/request', { phoneNumber: p });
+          pend.demo = data.devOtp;
+        } catch (e) { return toast(e.message); }
+        modal(`<h3>Verify OTP</h3><p class="mu" style="margin:0">${pend.demo ? 'Development OTP ' + esc(pend.demo) : 'Enter the code sent to'} · ${$('#cc').value} ${p}</p><input class="in otp" id="otpv" inputmode="numeric" maxlength="6" placeholder="······" autofocus><button class="btn" data-a="verify">Verify &amp; continue</button><button class="btn g" data-a="close">Cancel</button>`);
       },
-      verify: () => {
+      verify: async () => {
         if (!/^\d{6}$/.test($('#otpv').value)) return toast('Enter all 6 digits');
+        let account;
+        try { account = await calls.verify(pend.p, $('#otpv').value, pend.role, pend.name); }
+        catch (e) { return toast(e.message); }
         const d = DB.get();
+        if (['user', 'celebrity'].includes(pend.role)) {
+          pend.role = account.serverRole === 'CELEBRITY' ? 'celebrity' : 'user';
+          pend.name ||= account.displayName || 'Member';
+        }
         if (pend.m === 'signup') {
           d.reg[pend.p] = {
             r: pend.role,
@@ -1039,7 +528,7 @@
             });
           }
         }
-        const newSession = { token: 'tk' + Date.now(), role: pend.role, phone: pend.p, name: pend.name, premium: true };
+        const newSession = { ...account, role: pend.role, phone: pend.p, name: pend.name };
         DB.setSession(newSession);
         d.s = newSession;
         DB.set(d);
@@ -1087,64 +576,7 @@
         ui.mode = t.dataset.m;
         route();
       },
-      match: () => {
-        ui.search = true;
-        route();
-        setTimeout(() => {
-          ui.search = false;
-          if (location.hash === '#app-match') {
-            route();
-            callUI('Random Friend (Kochi)', ui.mode);
-          }
-        }, 2200);
-      },
-      mute: t => {
-        if (localStream) {
-          const audioTracks = localStream.getAudioTracks();
-          const isMuted = t.textContent.includes('Unmute');
-          audioTracks.forEach(tr => tr.enabled = isMuted);
-          t.textContent = isMuted ? '🎙 Mute' : '🎙 Unmute';
-          t.classList.toggle('d', !isMuted);
-          toast(isMuted ? 'Microphone unmuted' : 'Microphone muted');
-        } else {
-          t.textContent = t.textContent.includes('Unmute') ? '🎙 Mute' : '🎙 Unmute';
-          t.classList.toggle('d');
-        }
-      },
-      togglecam: t => {
-        if (localStream) {
-          const videoTracks = localStream.getVideoTracks();
-          const turningOff = !ui.camOff;
-          ui.camOff = turningOff;
-          videoTracks.forEach(tr => tr.enabled = !turningOff);
-          t.textContent = turningOff ? '📷 Start Cam' : '📷 Stop Cam';
-          t.classList.toggle('d', turningOff);
-          const offOverlay = $('#camOffOverlay');
-          if (offOverlay) offOverlay.style.display = turningOff ? 'flex' : 'none';
-          toast(turningOff ? 'Camera paused' : 'Camera started');
-        } else {
-          startCamera().then(() => {
-            t.textContent = '📷 Stop Cam';
-            t.classList.remove('d');
-          });
-        }
-      },
-      flipcam: () => {
-        currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
-        const vid = $('#selfieVid');
-        if (vid) vid.style.transform = currentFacingMode === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
-        stopCamera();
-        startCamera();
-        toast('Camera flipped');
-      },
-      spk: t => t.classList.toggle('d'),
-      end: () => {
-        clearInterval(tm);
-        stopCamera();
-        SoundFX.stopRinging();
-        $('#call')?.remove();
-        toast('Call ended');
-      },
+      match: () => calls.dial(ui.mode),
       book: t => {
         ui.tier = 0;
         ui.seats = 1;
@@ -1164,135 +596,20 @@
         toast('Ticket booked successfully 🎉');
       },
 
-      /* INITIATING CALL TO CELEBRITY */
       vip: t => {
-        const celeblist = getCelebrities(), c = celeblist[+t.dataset.i];
-        if (!c) return toast('Creator not found');
-        const d = DB.get();
-        const s = d.s || { name: 'Member', phone: '9111111111', role: 'user', premium: true };
-        s.premium = true;
-        DB.setSession(s);
-
-        // Start call through CallBroker so it rings on creator's side
-        const call = CallBroker.startCall(s, c.name, t.dataset.t, c.rate, c.phone);
-        showOutgoingCallScreen(call);
-      },
-
-      simulateincoming: () => {
-        const s = DB.get().s;
-        const call = {
-          id: 'call_' + Date.now(),
-          callerName: 'Anita Joseph (Member)',
-          callerPhone: '9111111111',
-          celebName: s?.name || 'Creator',
-          celebPhone: s?.phone || '9333333333',
-          mode: 'Video',
-          rate: 150,
-          status: 'ringing',
-          timestamp: Date.now()
-        };
-        CallBroker.setPendingCall(call);
-        checkIncomingCallForCelebrity();
-        route();
-      },
-
-      cancelcall: t => {
-        CallBroker.clearPendingCall();
-        SoundFX.stopRinging();
-        clearInterval(callPollTimer);
-        $('#outgoingCallScreen')?.remove();
-        toast('Call cancelled');
-      },
-
-      testanswer: async t => {
-        const callId = t.dataset.id;
-        const call = CallBroker.acceptCall(callId);
-        SoundFX.stopRinging();
-        $('#outgoingCallScreen')?.remove();
-        toast('Creator accepted! Connecting… 🎉');
-        await callUI(call ? call.celebName : 'Creator', call ? call.mode : 'Video');
-      },
-
-      /* CELEBRITY ACCEPTING / DECLINING INCOMING CALL */
-      acceptincoming: async t => {
-        const callId = t.dataset.id;
-        const call = CallBroker.acceptCall(callId);
-        SoundFX.stopRinging();
-        $('#incoming-call-layer').innerHTML = '';
-        const callerName = call?.callerName || 'Anita Joseph';
-        const callMode = call?.mode || 'Video';
-        toast(`Connected with ${callerName}! 🎉`);
-        await callUI(callerName, callMode);
-      },
-
-      declineincoming: t => {
-        const callId = t.dataset.id;
-        CallBroker.declineCall(callId);
-        SoundFX.stopRinging();
-        $('#incoming-call-layer').innerHTML = '';
-        toast('Call declined');
-      },
-
-      acceptcall: async t => {
-        const name = t.dataset.n || 'Anita Joseph';
-        const mode = t.dataset.m || 'Video';
-        const pending = CallBroker.getPendingCall();
-
-        // If there's an active pending call matching this caller or queued request, accept it
-        if (pending && (pending.status === 'ringing' || pending.id === t.dataset.id)) {
-          CallBroker.acceptCall(pending.id);
-        } else {
-          // If direct queue accept without prior ringing, create and accept one so both sides sync
-          const s = DB.get().s;
-          const directCall = {
-            id: 'call_' + Date.now(),
-            callerName: name,
-            callerPhone: '9111111111',
-            celebName: s?.name || 'Riya Menon',
-            celebPhone: s?.phone || '9333333333',
-            mode: mode,
-            rate: 150,
-            status: 'accepted',
-            timestamp: Date.now()
-          };
-          CallBroker.setPendingCall(directCall);
-          CALL_CHANNEL?.postMessage({ type: 'CALL_ANSWERED', callId: directCall.id, call: directCall });
-        }
-
-        SoundFX.stopRinging();
-        $('#incoming-call-layer').innerHTML = '';
-        toast(`Connecting VIP ${mode} Call with ${name}… 🎥`);
-        await callUI(name, mode);
-      },
-
-      declinecall: t => {
-        const name = t.dataset.n || 'Anita Joseph';
-        const pending = CallBroker.getPendingCall();
-        if (pending) {
-          CallBroker.declineCall(pending.id);
-        } else {
-          CALL_CHANNEL?.postMessage({ type: 'CALL_DECLINED', callerName: name, celebName: DB.get().s?.name || 'Creator' });
-        }
-        SoundFX.stopRinging();
-        $('#incoming-call-layer').innerHTML = '';
-        t.closest('.cd')?.remove();
-        toast(`Call from ${name} declined`);
+        if (!DB.getSession()?.premium) return A.premmodal();
+        const creator = getCelebrities()[+t.dataset.i];
+        if (creator) calls.dial(t.dataset.t, creator);
       },
 
       premmodal: () => {
         $('#dd')?.classList.remove('open');
         modal(`<h3>⭐ Upgrade to Premium</h3><p class="mu" style="margin:0">Upgrade to Vibzz VIP Premium to unlock direct 1-on-1 audio and video calls with verified creators.</p><button class="btn" data-a="prem">Upgrade — ₹299/month</button><button class="btn g" data-a="close">Not now</button>`);
       },
-      prem: () => {
-        const d = DB.get();
-        d.s.premium = true;
-        DB.set(d);
-        modal('');
-        route();
-        toast('Welcome to Vibzz Premium! ⭐');
-      },
+      prem: () => { modal(''); toast('A verified subscription is required.'); },
       avail: () => {
         ui.online = !ui.online;
+        calls.availability(ui.online);
         route();
         toast(ui.online ? 'Set status to Available' : 'Set status to Busy');
       },
@@ -1345,66 +662,6 @@
         route();
       }
     });
-
-    // Cross-tab real-time sync
-    function handleIncomingSync() {
-      const cur = CallBroker.getPendingCall();
-      const outgoing = $('#outgoingCallScreen');
-      if (outgoing) {
-        if (cur && cur.status === 'accepted') {
-          clearInterval(callPollTimer);
-          SoundFX.stopRinging();
-          outgoing.remove();
-          toast(`${cur.celebName || 'Creator'} accepted the call! Connecting 🎉`);
-          callUI(cur.celebName || 'Creator', cur.mode || 'Video');
-        } else if (cur && cur.status === 'declined') {
-          clearInterval(callPollTimer);
-          SoundFX.stopRinging();
-          outgoing.remove();
-          toast(`${cur.celebName || 'Creator'} declined the call`);
-        } else if (!cur || cur.status === 'cancelled') {
-          clearInterval(callPollTimer);
-          SoundFX.stopRinging();
-          outgoing.remove();
-        }
-      }
-
-      const activeCallStage = $('#call');
-      if (activeCallStage && cur && (cur.status === 'ended' || cur.status === 'cancelled' || cur.status === 'declined')) {
-        clearInterval(tm);
-        stopCamera();
-        SoundFX.stopRinging();
-        activeCallStage.remove();
-        toast('Call ended by peer');
-      }
-
-      checkIncomingCallForCelebrity();
-      if (location.hash.includes('celebrity-queue')) route();
-      if (location.hash === '#app-vip' || location.hash === '#celebrity-studio') route();
-    }
-
-    if (CALL_CHANNEL) {
-      CALL_CHANNEL.onmessage = e => {
-        if (e.data && e.data.type === 'CALL_DECLINED') {
-          const outgoing = $('#outgoingCallScreen');
-          if (outgoing) {
-            clearInterval(callPollTimer);
-            SoundFX.stopRinging();
-            outgoing.remove();
-            toast(`${e.data.celebName || 'Creator'} declined the call`);
-          }
-        }
-        handleIncomingSync();
-      };
-    }
-    window.addEventListener('storage', e => {
-      if (e.key === 'vibzz_sync_time' || e.key === 'vibzz_pending_call' || e.key === 'vibzz_custom_creators' || e.key === 'huddle') {
-        handleIncomingSync();
-      }
-    });
-
-    // Background poller for incoming calls on celebrity screen
-    setInterval(handleIncomingSync, 800);
 
     route();
   </script>

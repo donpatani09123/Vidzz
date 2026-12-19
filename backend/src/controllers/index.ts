@@ -70,6 +70,10 @@ apiRouter.put('/users/profile', authenticate, (req: AuthenticatedRequest, res: R
 
 apiRouter.post('/users/upgrade-tier', authenticate, (req: AuthenticatedRequest, res: Response) => {
   try {
+    if (process.env.NODE_ENV === 'production' || process.env.ALLOW_DEMO_UPGRADE !== '1') {
+      res.status(403).json({ error: 'Verified subscription required' });
+      return;
+    }
     const user = AdminService.updateUserTier(req.user!.id, AccountTier.PREMIUM_VIP);
     res.json({ message: 'Upgraded to Premium VIP successfully', user });
   } catch (err: any) {

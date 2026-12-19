@@ -30,18 +30,9 @@ export function setupSocketGateway(io: SocketIOServer) {
         }
       }
 
-      // Fallback for demo / development handshake with explicit userId or phone
-      const fallbackUserId = socket.handshake.auth?.userId || socket.handshake.query?.userId;
-      if (fallbackUserId && typeof fallbackUserId === 'string') {
-        socket.data.userId = fallbackUserId;
-        return next();
-      }
-
-      // Allow connection with anonymous socket, registration handled on 'register_presence'
-      next();
-    } catch (err: any) {
-      console.error('[Socket Auth Middleware Error]', err);
-      next();
+      next(new Error('Sign in required'));
+    } catch {
+      next(new Error('Invalid session'));
     }
   });
 
@@ -79,21 +70,6 @@ export function setupSocketGateway(io: SocketIOServer) {
       registerUserSession(currentUserId);
     }
 
-    // Explicit presence registration
-    socket.on('register_presence', (data: { userId: string; token?: string }) => {
-      if (data?.token) {
-        try {
-          const decoded = jwt.verify(data.token, config.jwtSecret) as { userId: string };
-          registerUserSession(decoded.userId);
-          return;
-        } catch (e) {}
-      }
-      if (data?.userId) {
-        registerUserSession(data.userId);
-      }
-    });
-
-    // -------------------------------------------------------------
     // 2. ONE-TO-ONE CALL STATE MACHINE EVENTS
     // -------------------------------------------------------------
 
@@ -340,7 +316,7 @@ export function setupSocketGateway(io: SocketIOServer) {
     // 4. Random Matchmaking & Legacy Gateway Support
     // -------------------------------------------------------------
     socket.on('find_random_match', (data: { userId: string; mode?: CallMode; isCelebrityPool?: boolean }) => {
-      const userId = data?.userId || socket.data.userId;
+      const userId = socket.data.userId;
       if (!userId) {
         socket.emit('error', { message: 'User ID is required to match' });
         return;
@@ -374,7 +350,7 @@ export function setupSocketGateway(io: SocketIOServer) {
     });
 
     socket.on('cancel_matchmaking', (data: { userId: string }) => {
-      const userId = data?.userId || socket.data.userId;
+      const userId = socket.data.userId;
       if (userId) {
         MatchmakingService.dequeueUser(userId);
         socket.emit('matchmaking_cancelled', { message: 'Matchmaking cancelled' });

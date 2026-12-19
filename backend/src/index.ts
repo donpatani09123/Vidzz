@@ -1,3 +1,5 @@
+import path from 'path';
+import { setupLive } from './socket/live';
 import http from 'http';
 import express from 'express';
 import cors from 'cors';
@@ -10,6 +12,10 @@ const app = express();
 
 // Middlewares
 app.use(cors());
+const root = path.resolve(__dirname, '../..');
+app.get('/', (_, res) => res.sendFile(path.join(root, 'index.html')));
+app.get('/calls', (_, res) => res.sendFile(path.join(root, 'web/src/mobile-calls.html')));
+app.get('/live.js', (_, res) => res.sendFile(path.join(root, 'web/src/live.js')));
 app.use(express.json());
 
 // API Routes
@@ -31,8 +37,9 @@ const io = new SocketIOServer(server, {
 
 // Attach WebRTC & Matchmaking Socket Gateway
 setupSocketGateway(io);
+setupLive(io);
 
-server.listen(config.port, () => {
+server.listen(config.port, process.env.HOST || '127.0.0.1', () => {
   console.log(`====================================================`);
   console.log(`🚀 Friends App Backend Service is running on port ${config.port}`);
   console.log(`📡 WebSocket Gateway ready for WebRTC signaling & matching`);

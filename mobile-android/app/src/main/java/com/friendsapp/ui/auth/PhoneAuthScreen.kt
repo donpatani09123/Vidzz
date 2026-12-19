@@ -1,5 +1,10 @@
 package com.friendsapp.ui.auth
 
+import com.friendsapp.BuildConfig
+import com.friendsapp.network.ApiService
+import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +25,11 @@ import com.friendsapp.ui.theme.SecondaryNeon
 fun PhoneAuthScreen(
     onLoginSuccess: (token: String, userId: String, role: String) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    val api = remember {
+        Retrofit.Builder().baseUrl(BuildConfig.CALL_ORIGIN + "/")
+            .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
+    }
     var phoneNumber by remember { mutableStateOf("+19876543210") }
     var otpCode by remember { mutableStateOf("") }
     var isOtpSent by remember { mutableStateOf(false) }
@@ -115,23 +125,29 @@ fun PhoneAuthScreen(
 
         Button(
             onClick = {
-                if (!isOtpSent) {
-                    // Send OTP simulated
-                    isLoading = true
-                    isOtpSent = true
-                    isLoading = false
-                    otpCode = "123456" // autofill dev code
-                } else {
-                    // Verify OTP
-                    isLoading = true
-                    if (otpCode.length == 6) {
-                        onLoginSuccess("mock_jwt_token", "user-001", selectedRole)
-                    } else {
-                        errorMessage = "Please enter valid 6-digit OTP"
+                isLoading = true
+                errorMessage = null
+                scope.launch {
+                    try {
+                        val phone = phoneNumber.trim()
+                        if (!isOtpSent) {
+                            val reply = api.requestOtp(mapOf("phoneNumber" to phone))
+                            check(reply.isSuccessful)
+                            otpCode = reply.body()?.get("devOtp").orEmpty()
+                            isOtpSent = true
+                        } else {
+                            val reply = api.verifyOtp(mapOf("phoneNumber" to phone, "code" to otpCode, "role" to selectedRole))
+                            val auth = checkNotNull(reply.body())
+                            onLoginSuccess(auth.accessToken, auth.user.id, auth.user.role.name)
+                        }
+                    } catch (e: Exception) {
+                        errorMessage = "Check the code and server connection, then try again."
+                    } finally {
+                        isLoading = false
                     }
-                    isLoading = false
                 }
             },
+            enabled = !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),

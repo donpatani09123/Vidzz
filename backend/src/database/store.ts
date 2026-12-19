@@ -48,6 +48,13 @@ export class DataStore {
       callAvailable: false
     });
 
+    if (process.env.NODE_ENV !== 'production') {
+      this.users.set('demo-member', { id: 'demo-member', phoneNumber: '9111111111',
+        role: UserRole.NORMAL, tier: AccountTier.PREMIUM_VIP, isVerified: true,
+        isBlocked: false, createdAt: new Date().toISOString() });
+      this.profiles.set('demo-member', { userId: 'demo-member', fullName: 'Anita Joseph', callAvailable: true });
+    }
+
     // 2. Seed Customer Support Agent
     const supportId = 'support-001';
     this.users.set(supportId, {

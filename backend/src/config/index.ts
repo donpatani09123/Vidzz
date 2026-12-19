@@ -23,7 +23,7 @@ export const config = {
   rtcIceServers: [
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
     {
-      urls: [
+      urls: process.env.TURN_URLS ? process.env.TURN_URLS.split(',') : [
         'turn:openrelay.metered.ca:80',
         'turn:openrelay.metered.ca:443',
         'turn:openrelay.metered.ca:443?transport=tcp'

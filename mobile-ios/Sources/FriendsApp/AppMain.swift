@@ -4,7 +4,7 @@ import SwiftUI
 public struct FriendsApp: App {
     @State private var isAuthenticated = false
     @State private var currentUser: User? = nil
-    @State private var userTier: AccountTier = .free
+    @State private var selected = 0
     
     public init() {}
     
@@ -13,27 +13,27 @@ public struct FriendsApp: App {
             if !isAuthenticated {
                 PhoneAuthView { user in
                     self.currentUser = user
-                    self.userTier = user.tier
+
                     self.isAuthenticated = true
                 }
             } else {
-                TabView {
-                    RandomMatchView()
+                TabView(selection: $selected) {
+                    LiveCalls(stars: false, visible: selected == 0).tag(0)
                         .tabItem {
                             Label("Connect", systemImage: "waveform")
                         }
                     
-                    GeoEventsView()
+                    GeoEventsView().tag(1)
                         .tabItem {
                             Label("Events", systemImage: "mappin.and.ellipse")
                         }
                     
-                    CelebrityFeedView(userTier: $userTier)
+                    LiveCalls(stars: true, visible: selected == 2).tag(2)
                         .tabItem {
                             Label("Stars", systemImage: "star.fill")
                         }
                     
-                    SupportCareView()
+                    SupportCareView().tag(3)
                         .tabItem {
                             Label("Care", systemImage: "headphones")
                         }

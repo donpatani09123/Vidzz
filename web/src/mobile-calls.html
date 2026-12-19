@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vibzz calls</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#10121c;color:#f6f6ff;font:16px system-ui;padding:24px}
+  main{max-width:560px;margin:auto}h1{font-size:27px}p,small{color:#bdc5dc;line-height:1.55}
+  article{padding:18px;background:#1e2233;border-radius:20px;margin:16px 0}
+  button{cursor:pointer;background:#7854db;color:white;font:600 15px system-ui;border:none;border-radius:24px;padding:13px 18px;margin:6px 6px 0 0}
+  button:disabled{opacity:.5}#status{color:#79ddc8}
+</style>
+<main>
+  <small>VIBZZ</small>
+  <h1 id="heading">Connecting…</h1>
+  <p role="status" id="status"></p>
+  <div id="content"></div>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script type="module">
+  import { createCalls } from '/live.js'
+  const content = document.querySelector('#content')
+  const heading = document.querySelector('#heading')
+  const message = text => document.querySelector('#status').textContent = text
+  let stars = [], role, available = true
+  const calls = createCalls(window.io, location.origin, message, list => {
+    stars = list
+    message('Connected to calling service')
+    render()
+  })
+  function button(parent, text, action) {
+    const b = document.createElement('button')
+    b.textContent = text
+    b.onclick = action
+    parent.append(b)
+    return b
+  }
+  function render() {
+    content.replaceChildren()
+    if (role === 'celebrity') {
+      heading.textContent = 'Incoming calls'
+      content.append('Keep this screen open to receive member calls.')
+      button(content, available ? 'Set busy' : 'Become available', () => {
+        available = !available
+        calls.availability(available)
+        render()
+      })
+    } else if (role === 'user' && location.hash === '#stars') {
+      heading.textContent = 'Celebrity calls'
+      content.append('An active premium membership is required.')
+      for (const star of stars) {
+        const card = document.createElement('article')
+        const title = document.createElement('h3')
+        title.textContent = star.name + (star.online ? '' : ' · Offline')
+        card.append(title)
+        for (const mode of ['Voice','Video']) {
+          button(card, mode === 'Voice' ? 'Audio call' : 'Video call',
+            () => calls.dial(mode, star)).disabled = !star.online
+        }
+        content.append(card)
+      }
+    } else if (role === 'user') {
+      heading.textContent = 'Meet a random friend'
+      content.append('Wait for another member to join. Your microphone starts only after a match.')
+      const row = document.createElement('p')
+      button(row, 'Find a friend', () => calls.dial('Voice'))
+      content.append(row)
+    } else heading.textContent = 'Calling requires a member or creator account'
+  }
+  let generation = 0
+  window.stopCalls = () => {
+    generation++
+    calls.bind(null)
+  }
+  window.startCalls = async token => {
+    const request = ++generation
+    try {
+      const res = await fetch('/api/users/me', { headers: { Authorization: 'Bearer ' + token } })
+      if (!res.ok) throw Error('Sign in again')
+      const { user } = await res.json()
+      if (request !== generation) return
+      role = { NORMAL: 'user', CELEBRITY: 'celebrity' }[user.role]
+      calls.bind({ token, role })
+      render()
+    } catch (e) { message(e.message) }
+  }
+  window.addEventListener('hashchange', render)
+</script>
+</html>

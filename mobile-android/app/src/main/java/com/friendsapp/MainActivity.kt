@@ -12,9 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.friendsapp.model.AccountTier
 import com.friendsapp.ui.auth.PhoneAuthScreen
-import com.friendsapp.ui.celebrity.CelebrityFeedScreen
+
 import com.friendsapp.ui.events.EventsScreen
-import com.friendsapp.ui.matchmaking.RandomMatchScreen
+
 import com.friendsapp.ui.support.SupportScreen
 import com.friendsapp.ui.theme.FriendsAppTheme
 import com.friendsapp.ui.theme.PrimaryNeon
@@ -98,12 +98,9 @@ class MainActivity : ComponentActivity() {
                             color = MaterialTheme.colorScheme.background
                         ) {
                             when (currentTab) {
-                                NavigationTab.RANDOM_MATCH -> RandomMatchScreen(userId = userId)
+                                NavigationTab.RANDOM_MATCH, NavigationTab.CELEBRITIES ->
+                                    LiveCalls(userToken, currentTab == NavigationTab.CELEBRITIES)
                                 NavigationTab.EVENTS -> EventsScreen()
-                                NavigationTab.CELEBRITIES -> CelebrityFeedScreen(
-                                    userTier = userTier,
-                                    onUpgradeTier = { userTier = AccountTier.PREMIUM_VIP }
-                                )
                                 NavigationTab.SUPPORT -> SupportScreen()
                             }
                         }

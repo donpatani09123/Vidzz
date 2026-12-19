@@ -1,8 +1,10 @@
 import Foundation
+import Combine
 
 public class NetworkService: ObservableObject {
     public static let shared = NetworkService()
-    public let baseURL = "http://localhost:4000/api"
+    static let origin = (Bundle.main.object(forInfoDictionaryKey: "VibzzCallOrigin") as? String) ?? "http://localhost:4000"
+    public let baseURL = NetworkService.origin + "/api"
     
     @Published public var authToken: String? = nil
     @Published public var currentUser: User? = nil
@@ -21,10 +23,11 @@ public class NetworkService: ObservableObject {
         
         let (data, _) = try await URLSession.shared.data(for: request)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return json?["devOtp"] as? String ?? "123456"
+        guard json?["message"] != nil else { throw URLError(.badServerResponse) }
+        return json?["devOtp"] as? String ?? ""
     }
     
-    public func verifyOtp(phoneNumber: String, code: String, role: UserRole) async throws -> User {
+    @MainActor public func verifyOtp(phoneNumber: String, code: String, role: UserRole) async throws -> User {
         guard let url = URL(string: "\(baseURL)/auth/otp/verify") else {
             throw URLError(.badURL)
         }
@@ -39,18 +42,10 @@ public class NetworkService: ObservableObject {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         
         let (data, _) = try await URLSession.shared.data(for: request)
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        self.authToken = json?["accessToken"] as? String
-        
-        let user = User(
-            id: "user-ios-001",
-            phoneNumber: phoneNumber,
-            role: role,
-            tier: role == .normal ? .free : .premiumVip,
-            isVerified: true,
-            isBlocked: false
-        )
-        self.currentUser = user
-        return user
+        struct Session: Decodable { let accessToken: String; let user: User }
+        let session = try JSONDecoder().decode(Session.self, from: data)
+        authToken = session.accessToken
+        currentUser = session.user
+        return session.user
     }
 }

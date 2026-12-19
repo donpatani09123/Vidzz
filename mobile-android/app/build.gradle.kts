@@ -12,6 +12,8 @@ android {
         applicationId = "com.friendsapp"
         minSdk = 26
         targetSdk = 34
+        val callOrigin = providers.gradleProperty("VIBZZ_CALL_ORIGIN").orElse("http://localhost:4000").get()
+        buildConfigField("String", "CALL_ORIGIN", "\"$callOrigin\"")
         versionCode = 1
         versionName = "1.0.0"
 
@@ -36,6 +38,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
