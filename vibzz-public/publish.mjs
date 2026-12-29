@@ -19,6 +19,16 @@ for (const [path,content] of Object.entries(JSON.parse(body))) {
   const check=await fetch(site+path+'?build='+process.env.GITHUB_SHA,{redirect:'error'})
   assert.equal(check.status,200)
   assert.equal(check.headers.get('x-vibzz-revision'),process.env.GITHUB_SHA)
-  assert.ok((await check.text())===content,'Live file does not match '+path)
+  const served=await check.text()
+  if (path==='/' && served!==content) {
+    // Cloudflare may insert its browser challenge immediately before the closing body.
+    const split=content.lastIndexOf('</body>')
+    const suffix=content.slice(split)
+    assert.ok(split>0 && served.startsWith(content.slice(0,split)) && served.endsWith(suffix),'Live HTML changed')
+    const extra=served.slice(split,-suffix.length)
+    assert.ok(extra.startsWith('<script>') && extra.endsWith('</script>') &&
+      extra.includes('/cdn-cgi/challenge-platform/') && !extra.slice(8,-9).includes('</script>'),
+      'Unexpected markup in published HTML')
+  } else assert.ok(served===content,'Live file does not match '+path)
 }
 console.log('Verified all public assets at',site,'for',process.env.GITHUB_SHA)
