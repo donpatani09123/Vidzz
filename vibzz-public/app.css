@@ -1,0 +1,86 @@
+.welcome {
+  color:var(--tx);
+  color-scheme:light;
+  --bg:#f7f7fb; --cd:white; --ln:#dfddea; --tx:#211932; --mu:#665e76;
+  --ac:#6440db; --ok:#137653; --dn:#c13955;
+}
+.welcome {font-family:Inter,"Segoe UI",system-ui,sans-serif}
+#signin button:disabled {cursor:default;opacity:.58}
+.welcome :is(button,a,input):focus-visible{outline:3px solid #ad93ff;outline-offset:3px}
+.welcome {min-height:100dvh;display:grid;grid-template-columns:49% 1fr;padding:18px;background:#fff}
+.wordmark {display:inline-flex;align-items:center;gap:9px;font-size:29px;letter-spacing:-1.7px;font-weight:850;line-height:1;color:var(--tx)}
+.poster {position:relative;background:#7044ea;border-radius:32px;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;isolation:isolate;color:white;padding:110px 0 54px}
+.poster .wordmark {position:absolute;left:7%;top:42px;color:white;--mark:#7044ea}
+.poster h1 {font-size:clamp(44px,5.3vw,92px);letter-spacing:-.065em;font-weight:800;line-height:1.02;text-align:center;margin:0;z-index:1}
+.poster h1 span {color:#ceff91}
+.poster img {display:block;width:min(97%,74vh,780px);height:auto;margin:2vh 0}
+.poster p {font-size:clamp(15px,1.28vw,21px);font-weight:500;max-width:84%;margin:0;text-align:center;letter-spacing:-.025em}
+.entry {width:100%;display:grid;place-items:center;padding:48px 8%}
+#signin {width:min(100%,410px);min-width:0}
+#signin h2 {font-size:clamp(32px,3.1vw,46px);line-height:1.15;letter-spacing:-.057em;font-weight:760;margin:0;outline:none}
+#signin p {font-size:16px;color:var(--mu);margin:11px 0 32px}
+#signin form {display:flex;flex-direction:column;gap:14px}
+#signin label,#signin legend {font-size:14px;font-weight:620;line-height:1.4;padding:0}
+#signin input:is([type=tel],[name=code],[name=nickname]) {display:block;width:100%;padding:15px 16px;border-radius:13px;font-size:16px;border:1.5px solid #d8d5e3;background:white;min-height:54px;margin-top:-5px}
+#signin input:focus {border-color:var(--ac)}
+#signin input::placeholder {color:#898294}
+#signin fieldset {border:none;padding:0;margin:10px 0 14px;min-width:0}
+.roles {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;margin-top:10px}
+#signin .roles label {display:flex;flex-direction:column;gap:4px;padding:16px 14px;border-radius:14px;position:relative;border:1.5px solid var(--ln);cursor:pointer;min-width:0}
+#signin .roles b {font-size:16px;letter-spacing:-.02em}
+#signin .roles label:has(:checked) {border-color:var(--ac);box-shadow:inset 0 0 0 .5px var(--ac);background:#f5f1ff;color:#5834c7}
+.roles input {appearance:none;border:1.5px solid #cdc8d9;border-radius:50%;width:18px;height:18px;position:absolute;right:14px;top:17px;margin:0;cursor:pointer;background:white}
+.roles input:checked {border:5px solid var(--ac)}
+#signin small,#signin .access-note {color:var(--mu);font-size:13px;font-weight:400}
+#signin form>small,#signin .access-note{text-align:center}
+#signin .access-note {margin-top:12px;border-top:1px solid #edeaf3;padding-top:22px}
+#signin button {display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:650;background:#fff;border-radius:14px;min-height:54px;border:1px solid var(--ln);cursor:pointer;transition:background .15s}
+#signin .primary {background:var(--ac);color:white;border:none}
+#signin .primary:hover {background:#512dc7}
+#signin .primary span {font-size:22px;line-height:1}
+#signin .secondary:hover {background:#f6f3ff}
+#signin .link {color:var(--ac);border:none;min-height:40px}
+#signin form[aria-busy=true] button {cursor:progress}
+#signin [role=alert] {color:#aa2440;font-size:14px}
+#signin [role=alert]:empty {display:none}
+#signin #code {text-align:center;font-size:24px;letter-spacing:.34em}
+#signin .or {display:flex;align-items:center;color:var(--mu);gap:16px}
+.or:before,.or:after {background:var(--ln);height:1px;flex:1;content:''}
+@media(max-width:1000px){
+  #signin .roles:has(label:nth-child(3)) {grid-auto-flow:row}
+  #signin .roles:has(label:nth-child(3)) label {padding:10px 14px;flex-direction:row;align-items:center;gap:10px}
+  .roles:has(label:nth-child(3)) input {top:12px}
+}
+@media(max-width:800px){
+  .welcome {display:flex;flex-direction:column;padding:12px}
+  .poster {border-radius:22px;align-items:start;min-height:150px;padding:22px;gap:22px}
+  .poster .wordmark {position:static;font-size:23px;gap:6px}
+  .poster .wordmark svg {width:29px;height:29px}
+  .poster h1 {font-size:clamp(24px,6.3vw,35px);text-align:left}
+  .poster img {position:absolute;right:0;width:52%;max-width:240px;top:50%;transform:translateY(-50%);margin:0}
+  .poster p {display:none}
+  .entry {padding:38px 4% 22px}
+  #signin p {font-size:15px;margin:8px 0 24px}
+  #signin .roles label {padding:14px 12px}
+  .roles input {right:10px;top:16px}
+}
+@media(max-width:365px){
+  .poster {padding:16px;min-height:128px}
+  .entry {padding-top:25px}
+  #signin h2 {font-size:28px}
+  #signin .roles label {padding:11px 8px}
+  .roles input {right:7px;top:14px;width:16px;height:16px}
+}
+@media(max-height:740px) and (min-width:801px){
+  .poster {padding:88px 0 30px}
+  .poster .wordmark {top:24px}
+  .poster img {width:min(82%,65vh)}
+  .poster h1 {font-size:min(5vw,9vh)}
+}
+#signin .preview-vip {display:flex;align-items:center;gap:8px;font-weight:500}
+#signin .preview-vip input {width:18px;height:18px;accent-color:var(--ac)}
+#signin form:has(input[value=CELEBRITY]:checked) .preview-vip {display:none}
+#signin button:disabled {cursor:not-allowed;opacity:.65}
+#signin .login-status {font-size:14px;line-height:1.5;margin:0;color:var(--mu)}
+#signin .secondary:disabled {background:#f8f8fa}
+#signin .brandlink {text-align:center;color:var(--ac);font-size:14px;font-weight:600}

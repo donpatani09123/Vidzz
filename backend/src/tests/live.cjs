@@ -7,7 +7,7 @@ const end = '[data-end]'
 const idle = page => page.locator('#live-call').waitFor({ state: 'detached' })
 const remote = '[data-remote]'
 async function login(browser, phone, signup = false, next = false) {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true })
   page.setDefaultTimeout(10000)
   page.on('pageerror', e => console.error(e.message))
 
@@ -40,9 +40,14 @@ async function login(browser, phone, signup = false, next = false) {
 async function media(p, video) {
   await p.waitForFunction(({ remote, video }) => {
     const el = document.querySelector(remote)
+    const picture = document.querySelector('[data-picture]')
+    const bounds = picture.getBoundingClientRect()
     return document.querySelector('#live-call h2')?.innerText.startsWith('Connected') &&
       el?.srcObject?.getAudioTracks()[0]?.readyState === 'live' &&
-      !el.paused && !el.muted && (video ? el.videoWidth > 40 : !el.srcObject.getVideoTracks().length)
+      !el.paused && !el.muted && (video
+        ? picture.videoWidth > 40 && !picture.paused && bounds.width > 200 &&
+          bounds.height > 100 && bounds.left >= 0 && bounds.right <= innerWidth
+        : !el.srcObject.getVideoTracks().length)
   }, { remote, video }, { timeout: 35000 })
   await p.evaluate(selector => {
     const ctx = new AudioContext()
@@ -61,6 +66,15 @@ async function media(p, video) {
 }
 async function check(a, b, video) {
   await Promise.all([media(a, video), media(b, video)])
+  if (video) {
+    await a.evaluate(() => document.querySelector('[data-picture]').pause())
+    await a.waitForFunction(() => window.testAudio())
+    await a.waitForFunction(() => {
+      const player = document.querySelector('[data-picture]')
+      return !player.paused && player.videoWidth > 40 && player.currentTime > .1
+    }, null, {timeout: 10000})
+    console.log('PASS remote picture recovers after playback pauses')
+  }
   for (const [p,other] of [[a,b],[b,a]]) {
     await click(p, '[data-mute]')
     await other.waitForTimeout(350)
@@ -73,7 +87,7 @@ async function check(a, b, video) {
         await other.waitForFunction(({remote,off}) => {
           const canvas = document.createElement('canvas')
           const ctx = canvas.getContext('2d')
-          ctx.drawImage(document.querySelector(remote),0,0,30,20)
+          ctx.drawImage(document.querySelector('[data-picture]'),0,0,30,20)
           return ctx.getImageData(0,0,30,20).data.some((v,i) => i%4!==3 && v>30) !== off
         }, {remote, off})
         await other.waitForFunction(() => window.testAudio())

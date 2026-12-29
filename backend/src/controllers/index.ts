@@ -14,6 +14,23 @@ export const apiRouter = Router();
 // ==========================================
 // 1. AUTHENTICATION & OTP
 // ==========================================
+apiRouter.get('/auth/google/config', (_, res) => {
+  res.json({ clientId: process.env.GOOGLE_CLIENT_ID || null });
+});
+
+apiRouter.post('/auth/google', async (req, res) => {
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    res.status(503).json({ error: 'Google sign-in needs a client ID.' });
+    return;
+  }
+  try {
+    const session = await AuthService.googleLogin(req.body?.credential);
+    res.set('Cache-Control', 'no-store').json(session);
+  } catch {
+    res.status(401).json({ error: 'Google could not verify this account. Please try again.' });
+  }
+});
+
 apiRouter.post('/auth/otp/request', (req: Request, res: Response) => {
   try {
     const { phoneNumber } = req.body;

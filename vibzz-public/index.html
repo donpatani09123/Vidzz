@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vibzz | Real voices. Real connections.</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='13' fill='%236440db'/%3E%3Cpath d='M8 18v4m6-9v14m6-19v24m6-18v12m6-9v6' stroke='white' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script>if(location.protocol==='file:')location.replace('http://localhost:4000/'+location.hash)</script>
+  <script src="/bridge.js"></script>
+  <style>
+    :root {
+      --bg: #14171c;
+      --cd: #1b1f26;
+      --ln: #2a2f39;
+      --tx: #eceef2;
+      --mu: #8d95a3;
+      --ac: #8b5cf6;
+      --dn: #ff6b6b;
+      --ok: #10b981;
+      color-scheme: dark;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: env(safe-area-inset-top, 0px); background: var(--bg); color: var(--tx); }
+    body { margin: 0; background: var(--bg); color: var(--tx); font: 15px/1.5 Inter, system-ui, -apple-system, sans-serif; min-height: 100vh; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    a { color: inherit; text-decoration: none; }
+    .btn { background: var(--ac); border: 0; border-radius: 12px; padding: 10px 18px; cursor: pointer; font-weight: 600; transition: .2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    .btn.g { background: transparent; border: 1px solid var(--ln); }
+    .btn.g:hover { border-color: var(--ac); }
+    .btn.d { background: transparent; border: 1px solid var(--dn); color: var(--dn); }
+    .btn.d:hover { background: rgba(255, 107, 107, 0.1); }
+    .btn.ok { background: var(--ok); color: #fff; }
+    .btn.ok:hover { filter: brightness(1.15); }
+    .btn.s { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+    .in { width: 100%; background: var(--bg); border: 1px solid var(--ln); border-radius: 12px; padding: 10px 12px; outline: 0; transition: .2s; color: var(--tx); }
+    .in:focus { border-color: var(--ac); }
+    .cd { background: var(--cd); border: 1px solid var(--ln); border-radius: 18px; padding: 18px; transition: .2s; }
+    .mu { color: var(--mu); }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .sp { justify-content: space-between; }
+    .w { flex-wrap: wrap; }
+    .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+    h1, h2, h3 { margin: 0 0 8px; line-height: 1.2; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; letter-spacing: -.5px; cursor: pointer; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 20px; }
+    .hero { text-align: center; padding: 70px 0 40px; }
+    .hero h1 { font-size: clamp(32px, 6vw, 56px); }
+    .hero h1 em { color: var(--ac); font-style: normal; }
+    .auth { max-width: 400px; margin: 40px auto; }
+    .auth .cd { display: grid; gap: 12px; }
+    .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+    .side { border-right: 1px solid var(--ln); padding: 20px 14px; position: sticky; top: 0; height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
+    .side a { display: block; padding: 10px 14px; border-radius: 12px; color: var(--mu); margin-bottom: 4px; transition: .2s; font-weight: 500; }
+    .side a:hover { color: var(--tx); background: rgba(255, 255, 255, 0.03); }
+    .side a.on { background: var(--cd); color: var(--tx); box-shadow: inset 3px 0 var(--ac); font-weight: 600; }
+    .top { display: flex; gap: 12px; align-items: center; padding: 14px 22px; border-bottom: 1px solid var(--ln); position: sticky; top: 0; background: var(--bg); z-index: 10; }
+    .main { padding: 22px; min-width: 0; }
+    .pill { border: 1px solid var(--ln); border-radius: 99px; padding: 4px 12px; font-size: 13px; color: var(--mu); display: inline-flex; align-items: center; gap: 6px; }
+    .pill.ac { border-color: var(--ac); color: var(--ac); background: rgba(139, 92, 246, 0.1); }
+    .pill.ok { border-color: var(--ok); color: var(--ok); background: rgba(16, 185, 129, 0.12); }
+    .dd { position: relative; }
+    .dd .menu { display: none; position: absolute; right: 0; top: 44px; background: var(--cd); border: 1px solid var(--ln); border-radius: 14px; padding: 6px; min-width: 170px; z-index: 20; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+    .dd.open .menu { display: block; }
+    .menu button { display: block; width: 100%; text-align: left; background: 0; border: 0; padding: 9px 12px; border-radius: 10px; cursor: pointer; color: var(--tx); transition: .15s; }
+    .menu button:hover { background: var(--bg); }
+    .mod { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; animation: f .2s ease-out; }
+    .mod > .cd { max-width: 440px; width: 100%; max-height: 90vh; overflow: auto; display: grid; gap: 12px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6); }
+    @keyframes f { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+    .radar { width: 220px; height: 220px; margin: 16px auto; position: relative; display: grid; place-items: center; }
+    .radar i { position: absolute; inset: 0; border: 2px solid var(--ac); border-radius: 50%; opacity: 0; }
+    .radar.on i { animation: p 2.4s infinite; }
+    .radar.on i:nth-child(2) { animation-delay: .8s; }
+    .radar.on i:nth-child(3) { animation-delay: 1.6s; }
+    @keyframes p { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1); opacity: 0; } }
+    .dot { width: 72px; height: 72px; border-radius: 50%; background: var(--ac); display: grid; place-items: center; font-size: 26px; box-shadow: 0 0 30px rgba(139, 92, 246, 0.5); }
+    .viz { display: flex; gap: 5px; height: 60px; align-items: center; justify-content: center; }
+    .viz b { width: 6px; border-radius: 4px; background: var(--ac); animation: v 1s infinite ease-in-out; height: 18px; }
+    @keyframes v { 50% { height: 56px; } }
+    .call { position: fixed; inset: 0; background: var(--bg); z-index: 60; display: grid; place-content: center; text-align: center; gap: 16px; padding: 20px; }
+    .big { font-size: 28px; font-weight: 700; }
+    .media { height: 170px; border-radius: 14px; background: linear-gradient(135deg, #242a35, #1b1f26); display: grid; place-items: center; color: var(--mu); margin-bottom: 10px; font-weight: 600; letter-spacing: .5px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--ln); font-size: 14px; }
+    th { color: var(--mu); font-weight: 500; }
+    .bars { display: flex; gap: 10px; align-items: flex-end; height: 150px; padding-top: 10px; }
+    .bars div { flex: 1; background: var(--ac); border-radius: 8px 8px 0 0; opacity: .85; transition: .3s; }
+    .bars div:hover { opacity: 1; filter: brightness(1.2); }
+    .otp { letter-spacing: 14px; text-align: center; font-size: 24px; font-weight: 700; }
+    .scan { height: 150px; border: 1px dashed var(--ac); border-radius: 14px; position: relative; overflow: hidden; background: rgba(139, 92, 246, 0.05); }
+    .scan:after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--ac); box-shadow: 0 0 10px var(--ac); animation: sc 2s infinite alternate linear; }
+    @keyframes sc { from { top: 0; } to { top: 100%; } }
+    .desk { display: grid; grid-template-columns: 260px 1fr 280px; gap: 14px; height: calc(100vh - 130px); min-height: 480px; }
+    .desk > .cd { overflow: auto; padding: 14px; }
+    .tk { padding: 10px; border-radius: 12px; cursor: pointer; border: 1px solid transparent; margin-bottom: 6px; transition: .15s; }
+    .tk:hover, .tk.on { border-color: var(--ac); background: rgba(139, 92, 246, 0.08); }
+    .msg { max-width: 80%; padding: 8px 14px; border-radius: 14px; background: var(--cd); border: 1px solid var(--ln); margin: 6px 0; }
+    .msg.me { margin-left: auto; background: var(--ac); border-color: var(--ac); color: #fff; }
+    .tg { width: 46px; height: 26px; border-radius: 99px; background: var(--ln); position: relative; cursor: pointer; border: 0; transition: .2s; }
+    .tg:after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: .2s; }
+    .tg.on { background: var(--ac); }
+    .tg.on:after { left: 23px; }
+    #toast { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); background: var(--cd); border: 1px solid var(--ac); padding: 10px 18px; border-radius: 12px; z-index: 99; display: none; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5); font-weight: 500; }
+    .sel { border: 1px solid var(--ln); border-radius: 12px; padding: 12px; cursor: pointer; transition: .2s; }
+    .sel:hover { border-color: rgba(139, 92, 246, 0.4); }
+    .sel.on { border-color: var(--ac); background: rgba(139, 92, 246, 0.1); }
+    .vid-box { position: relative; width: 100%; max-width: 540px; height: 320px; border-radius: 18px; background: linear-gradient(135deg, #1b1f26, #0e1217); border: 1px solid rgba(139, 92, 246, 0.4); overflow: hidden; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+    .vid-pip { position: absolute; bottom: 12px; right: 12px; width: 130px; height: 95px; border-radius: 12px; border: 2px solid var(--ac); background: #242a35; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #fff; box-shadow: 0 4px 20px rgba(0,0,0,0.6); z-index: 10; }
+    .vid-pip video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); background: #14171c; }
+    .pulse-ring { animation: pulse 1.6s infinite ease-in-out; }
+    @keyframes pulse { 0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.7); } 70% { transform: scale(1.02); box-shadow: 0 0 0 18px rgba(139, 92, 246, 0); } 100% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(139, 92, 246, 0); } }
+    @media(max-width: 800px) {
+      .shell { grid-template-columns: 1fr; }
+      .side { position: fixed; bottom: 0; left: 0; right: 0; top: auto; height: auto; z-index: 20; display: flex; flex-direction: row; gap: 4px; border: 0; border-top: 1px solid var(--ln); background: var(--bg); padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+      .side a { flex: 1; text-align: center; margin: 0; padding: 8px 4px; font-size: 13px; }
+      .side .lg { display: none; }
+      .main { padding: 16px 16px 90px; }
+      .desk { grid-template-columns: 1fr; height: auto; }
+      .top .sr { display: none; }
+      .vid-box { height: 260px; }
+      .vid-pip { width: 105px; height: 80px; }
+    }
+  </style>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div id="root"></div>
+  <div id="modal"></div>
+  <div id="incoming-call-layer"></div>
+  <div id="toast"></div>
+
+  <script type="module">
+    import { createCalls } from '/live.js';
+    import {entry,mountAuth} from '/auth.js';
+    let directory = [];
+    document.addEventListener('call-closed',()=>{
+      if(location.hash==='#app-vip') queueMicrotask(route)
+    });
+
+    const calls = createCalls(window.io, location.origin, toast, list => {
+      directory = list;
+      if (location.hash === '#app-vip' && !document.querySelector('#live-call')) route();
+    });
+    const $ = s => document.querySelector(s), mem = {};
+    const LOGIN_BRAND = '<span class="wordmark"><svg viewBox="0 0 40 40" width="38" height="38" fill="none" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor"/><path d="M8 18v4m6-9v14m6-19v24m6-18v12m6-9v6" stroke="var(--mark,#fff)" stroke-width="3.4" stroke-linecap="round"/></svg>Vibzz</span>';
+    const LOGO = '<span class="brand" onclick="location.hash=\'home\'"><svg width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Vibzz logo"><rect width="32" height="32" rx="9" fill="#8b5cf6"/><rect x="6" y="11" width="3.6" height="10" rx="1.8" fill="#fff"/><rect x="11.5" y="6" width="3.6" height="20" rx="1.8" fill="#fff"/><rect x="17" y="9" width="3.6" height="14" rx="1.8" fill="#fff"/><rect x="22.5" y="12" width="3.6" height="8" rx="1.8" fill="#fff"/></svg>Vibzz</span>';
+    const SEED = {};
+    const DB = {
+      getSession() {
+        try {
+          const ss = sessionStorage.getItem('vibzz_session');
+          if (ss) {
+            const saved = JSON.parse(ss);
+            if (saved.token?.startsWith('v2.') && Object.hasOwn(PFX,saved.role)) return saved;
+          }
+        } catch (e) {}
+        return mem.s || null;
+      },
+      setSession(s) {
+        mem.s = s;
+        try {
+          if (s) sessionStorage.setItem('vibzz_session', JSON.stringify(s));
+          else sessionStorage.removeItem('vibzz_session');
+        } catch (e) {}
+      },
+      get() {
+        let d;
+        try {
+          d = JSON.parse(localStorage.getItem('huddle') || 'null') || { s: null, reg: SEED };
+        } catch (e) {
+          d = mem.d || { s: null, reg: SEED };
+        }
+        d.s = this.getSession();
+        return d;
+      },
+      set(d) {
+        mem.d = d;
+        if (d && 's' in d) {
+          this.setSession(d.s);
+        }
+        try { localStorage.setItem('huddle', JSON.stringify({ reg: d.reg })); } catch {}
+      }
+    };
+
+    const CallBroker = {
+      saveCustomCreator(creator) {
+        try {
+          let list = JSON.parse(localStorage.getItem('vibzz_custom_creators') || '[]');
+          if (!Array.isArray(list)) list = [];
+          const idx = list.findIndex(c => (c.name && creator.name && c.name.toLowerCase() === creator.name.toLowerCase()) || (creator.phone && c.phone === creator.phone));
+          if (idx >= 0) {
+            list[idx] = { ...list[idx], ...creator };
+          } else {
+            list.push(creator);
+          }
+          localStorage.setItem('vibzz_custom_creators', JSON.stringify(list));
+          localStorage.setItem('vibzz_sync_time', String(Date.now()));
+        } catch (e) {}
+      }
+    };
+    const PFX = { user: 'app', org: 'org', celebrity: 'celebrity', support: 'support', admin: 'admin' };
+    const NAV = {
+      user: [['match', 'Voice & Video Match'], ['events', 'Events'], ['vip', 'Celebrities']],
+      org: [['dash', 'Dashboard'], ['studio', 'Event Studio'], ['attendees', 'Attendees']],
+      celebrity: [['studio', 'Creator Studio'], ['queue', 'Call Queue']],
+      support: [['desk', 'Help Desk']],
+      admin: [['overview', 'Overview'], ['users', 'Users'], ['approvals', 'Approvals']]
+    };
+    const home = r => PFX[r] + '-' + NAV[r][0][0];
+    const PUB = ['home', 'login', 'signup', 'staff'];
+    let ui = { tier: 0, seats: 1, tk: 0, q: '', f: 'all', online: true, mode: 'Voice' };
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    function toast(t) {
+      const e = $('#toast');
+      e.textContent = t;
+      e.style.display = 'block';
+      clearTimeout(toast.t);
+      toast.t = setTimeout(() => e.style.display = 'none', 2600);
+    }
+
+    function modal(h) {
+      $('#modal').innerHTML = h ? `<div class="mod" data-bg><div class="cd">${h}</div></div>` : '';
+    }
+
+    function route() {
+      const query=new URLSearchParams(location.search);
+      const oauthReturn=query.has('code') || query.has('error') || location.hash.startsWith('#error=');
+      let rawHash = oauthReturn ? 'login' : location.hash.slice(1) || 'home';
+      const [h, queryStr] = rawHash.split('?');
+
+      const d = DB.get(), s = d.s;
+      const go = x => { location.replace('#' + x); };
+      if (!s) {
+        if (!PUB.includes(h)) return go('login');
+      } else {
+        if (PUB.includes(h)) return go(home(s.role));
+        const [p] = h.split('-');
+        if (p !== PFX[s.role] || !NAV[s.role].some(n => h === PFX[s.role] + '-' + n[0])) return go(home(s.role));
+      }
+      modal('');
+      scrollTo(0, 0);
+      ui.online=s?.available!==false;
+      $('#root').innerHTML = s ? shell(s, h) : pub(h);
+      if (!s && h!=='home') {
+        mountAuth($('#signin'),calls.api,session=>{
+          DB.setSession(session);
+          location.hash=home(session.role);
+        });
+      }
+      calls.bind(s);
+    }
+    addEventListener('hashchange', route);
+
+    /* PUBLIC SCREENS */
+    function pub(h) {
+      const bar = `<div class="row sp wrap" style="padding:16px 20px;border-bottom:1px solid var(--ln)"><a href="#home" aria-label="Vibzz home">${LOGO}</a><div class="row"><a class="btn g s" href="#login">Log in</a><a class="btn s" href="#signup">Get started</a></div></div>`;
+      if (h !== 'home') return entry(LOGIN_BRAND);
+      return bar + `<div class="wrap"><div class="hero"><span class="pill ac">Public preview</span><h1 style="margin-top:18px">Real voices.<br><em>Real connections.</em></h1><p class="mu" style="max-width:520px;margin:0 auto 24px">Vibzz lets you meet someone new in voice and video chat, discover local events, and connect 1-on-1 with preview creators.</p><a class="btn" href="#login">Try Vibzz</a></div>
+      <div class="grid">${[['Random Voice & Video Match', 'One tap connects you with a friendly stranger for a live audio or HD video chat.'], ['Local Events', 'Browse and book tickets for gigs and festivals happening close to you.'], ['VIP Connect', 'Premium members can call preview creators and creators directly.'], ['For Organizers', 'Create events, track ticket sales and verify guests with QR check-in.'], ['For Creators', 'Share reels and photos and earn from direct VIP audio & video calls.'], ['Safe by Design', 'Verified profiles, community guidelines and around-the-clock moderation.']].map(c => `<div class="cd"><h3>${c[0]}</h3><p class="mu" style="margin:0">${c[1]}</p></div>`).join('')}</div>
+      <div class="row sp" style="padding:40px 0 20px;border-top:1px solid var(--ln);margin-top:50px"><span class="mu">© 2026 Vibzz</span></div></div>`;
+    }
+
+    /* SHELL */
+    function shell(s, h) {
+      const r = s.role, t = h.split('-')[1];
+      const side = `<nav class="side"><div class="lg" style="padding:6px 14px 18px">${LOGO}</div><div style="flex:1">${NAV[r].map(n => `<a href="#${PFX[r]}-${n[0]}" class="${n[0] === t ? 'on' : ''}">${n[1]}</a>`).join('')}</div></nav>`;
+      const user = r === 'user';
+      const top = `<div class="top">${user ? `<span class="pill">📍 Kochi, IN</span><input class="in sr" placeholder="Search events, people, creators" style="max-width:340px"><span style="flex:1"></span><button class="btn g s" data-a="toast" data-t="No new notifications">🔔</button><span class="pill ${s.premium ? 'ac' : ''}">${s.previewVip ? 'VIP preview' : s.premium ? '⭐ Premium' : 'Free'}</span>` : `<b style="flex:1">${{ org: 'Organizer Portal', celebrity: 'Creator Studio & Call Queue', support: 'Customer Support Desk', admin: 'SuperAdmin Governance' }[r]}</b>`}
+      <div class="dd" id="dd"><button class="btn g s" data-a="dd">${esc(s.name || 'Account')} ▾</button><div class="menu">${user && !s.premium ? '<button data-a="premmodal" style="color:var(--ac);font-weight:600">⭐ Go Premium</button>' : ''}${user ? '<button data-a="toast" data-t="Settings coming soon">Settings</button>' : ''}<button data-a="out" style="color:var(--dn)">Sign Out</button></div></div></div>`;
+      return `<div class="shell">${side}<div class="min-w-0">${top}<div class="main">${VIEW[h] ? VIEW[h](s) : ''}</div></div></div>`;
+    }
+
+    const M = (a, b) => `<div class="cd"><div class="mu" style="font-size:13px;margin-bottom:4px">${a}</div><div class="big">${b}</div></div>`;
+    const EV = [
+      ['Backwater Sunset Jam', '12 Dec · 6:00 PM', 'Fort Kochi Beach', 'Marine Drive Events', [499, 899, 1499]],
+      ['Stand-up Night', '15 Dec · 8:00 PM', 'Lulu Convention, Edappally', 'Laugh Lab', [299, 599, 999]],
+      ['Startup Meetup Kochi', '20 Dec · 10:00 AM', 'Infopark Phase 2', 'Kerala Startups', [0, 250, 500]]
+    ];
+    const TIERS = ['General', 'Silver', 'Gold'];
+    const DEFAULT_CREATORS = [
+      { name: 'Riya Menon', phone: '9333333333', role: 'Actor', bio: 'Behind the scenes from today’s shoot 🎬', mediaType: 'Reel', rate: 150 },
+      { name: 'Arjun Das', phone: '9333333334', role: 'Musician', bio: 'Studio session — new single soon.', mediaType: 'Photo', rate: 200 },
+      { name: 'Meera Nair', phone: '9333333335', role: 'Athlete', bio: 'Morning training, no days off.', mediaType: 'Reel', rate: 120 }
+    ];
+
+    function getCelebrities() {
+      const d = DB.get();
+      const list = DEFAULT_CREATORS.map(c => ({ ...c, online: false }));
+      for (const star of directory) {
+        const existing = star.id === 'celeb-001' ? list[0] : null;
+        if (existing) Object.assign(existing, star);
+        else list.push({ ...star, role: 'Creator', rate: 100 });
+      }
+
+      // Merge from registered users with role 'celebrity'
+      if (d && d.reg) {
+        for (const [phone, info] of Object.entries(d.reg)) {
+          if (info.r === 'celebrity' && info.n) {
+            const idx = list.findIndex(c => c.name.toLowerCase() === info.n.trim().toLowerCase() || c.phone === phone);
+            if (idx === -1) {
+              list.push({
+                name: info.n,
+                phone: phone,
+                role: info.category || 'Creator & Star',
+                bio: info.bio || 'Exclusive 1-on-1 VIP calls and updates for fans ✨',
+                mediaType: info.mediaType || 'Live Stream',
+                rate: info.rate || 100
+              });
+            } else {
+              if (info.rate) list[idx].rate = info.rate;
+              if (info.bio) list[idx].bio = info.bio;
+              if (info.category) list[idx].role = info.category;
+            }
+          }
+        }
+      }
+
+      // Merge from shared custom creators
+      try {
+        const custom = JSON.parse(localStorage.getItem('vibzz_custom_creators') || '[]');
+        if (Array.isArray(custom)) {
+          custom.forEach(item => {
+            if (item && item.name) {
+              const idx = list.findIndex(c => c.name.toLowerCase() === item.name.trim().toLowerCase() || (item.phone && c.phone === item.phone));
+              if (idx === -1) {
+                list.push({
+                  name: item.name,
+                  phone: item.phone || '',
+                  role: item.role || item.category || 'Creator & Star',
+                  bio: item.bio || 'Exclusive 1-on-1 VIP calls and updates for fans ✨',
+                  mediaType: item.mediaType || 'Live Stream',
+                  rate: item.rate || 100
+                });
+              } else {
+                if (item.rate) list[idx].rate = item.rate;
+                if (item.bio) list[idx].bio = item.bio;
+                if (item.role) list[idx].role = item.role;
+              }
+            }
+          });
+        }
+      } catch (e) {}
+
+      return list.sort((a,b) => Number(b.online)-Number(a.online));
+    }
+
+    const VIEW = {
+      'app-match': () => `<div class="cd" style="text-align:center;max-width:560px;margin:auto">
+        <h2>Random Voice &amp; Video Match</h2>
+        <div class="row" style="justify-content:center;gap:10px;margin:12px 0 16px">
+          <button class="btn s ${ui.mode === 'Voice' ? '' : 'g'}" data-a="setmode" data-m="Voice">🎙 Voice Only</button>
+          <button class="btn s ${ui.mode === 'Video' ? '' : 'g'}" data-a="setmode" data-m="Video">📹 Live Video</button>
+        </div>
+        <div class="radar ${ui.search ? 'on' : ''}"><i></i><i></i><i></i><div class="dot">${ui.mode === 'Voice' ? '🎙' : '📹'}</div></div>
+        <p class="mu">${ui.search ? `Looking for an active ${ui.mode.toLowerCase()} friend…` : `Tap below to meet someone new in ${ui.mode.toLowerCase()} chat.`}</p>
+        <button class="btn" data-a="match" ${ui.search ? 'disabled' : ''}>${ui.search ? 'Searching network…' : 'Find a friend'}</button>
+      </div>`,
+      'app-events': () => `<div class="row sp" style="margin-bottom:14px"><h2>Events near Kochi</h2><span class="pill ac">GPS: 9.9312° N, 76.2673° E</span></div>
+      <div class="grid">${EV.map((e, i) => `<div class="cd"><div class="media">🎟 ${e[0]}</div><h3>${e[0]}</h3><div class="mu" style="font-size:13px;line-height:1.6">📅 ${e[1]}<br>📍 ${e[2]}<br>🎪 Hosted by ${e[3]}</div><div class="row sp" style="margin-top:14px"><b>${e[4][0] ? 'from ₹' + e[4][0] : 'Free Entry'}</b><button class="btn s" data-a="book" data-i="${i}">Book Ticket</button></div></div>`).join('')}</div>`,
+      'app-vip': s => {
+        const celeblist = getCelebrities();
+        return `<div style="max-width:580px;margin:auto">
+          <div class="row sp" style="margin-bottom:14px">
+            <div>
+              <h2 style="margin:0 0 4px">Celebrity Network</h2>
+              <div class="mu" style="font-size:13px">${celeblist.length} creator profiles</div>
+            </div>
+            ${s.previewVip ? '<span class="pill ac">VIP preview</span>' : s.premium ? '<span class="pill ac">⭐ VIP Active</span>' : '<button class="btn s" data-a="premmodal">⭐ Get VIP Pass</button>'}
+          </div>
+
+          <div class="cd" style="background:rgba(139,92,246,0.08);border:1px dashed var(--ac);padding:12px 14px;margin-bottom:16px;border-radius:12px;font-size:13px">
+            <span style="font-weight:700;color:var(--ac)">💡 Instant VIP Calling:</span> Choose an online creator to start a call.
+          </div>
+
+          ${celeblist.map((c, i) => `
+            <div class="cd" style="margin-bottom:16px">
+              <div class="row sp">
+                <div class="row">
+                  <div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--ac),#6366f1);display:grid;place-items:center;font-weight:700;font-size:17px;color:#fff;box-shadow:0 0 12px rgba(139,92,246,0.4)">
+                    ${esc(c.name[0] || 'C')}
+                  </div>
+                  <div>
+                    <b>${esc(c.name)} <span style="color:var(--ac)">✔</span></b>
+                    <div class="mu" style="font-size:12px">VIP · ${c.online ? 'Online' : 'Unavailable'}</div>
+                  </div>
+                </div>
+                <span class="pill">${esc(c.role || 'Creator')}</span>
+              </div>
+              <div class="media" style="margin-top:12px">🎬 ${esc(c.mediaType || 'Live Star')} Channel</div>
+              <p style="margin:0 0 14px;font-size:14px;line-height:1.5">${esc(c.bio || '')}</p>
+              <div class="row" style="gap:10px">
+                <button class="btn g s" data-a="vip" data-i="${i}" data-t="Voice">📞 Audio Call</button>
+                <button class="btn s" data-a="vip" data-i="${i}" data-t="Video">🎥 Video Call</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+      },
+      'org-dash': () => `<h2>Host Dashboard</h2><div class="grid" style="margin-bottom:16px">${M('Active events', '4')}${M('Tickets sold', '1,286')}${M('Revenue', '₹6.4L')}</div><div class="cd"><h3>Revenue Trend (last 7 months)</h3><div class="bars">${[40, 55, 48, 70, 62, 85, 100].map(v => `<div style="height:${v}%"></div>`).join('')}</div><div class="row sp mu" style="font-size:12px;margin-top:10px"><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span></div></div>`,
+      'org-studio': () => `<h2>Event Studio</h2><div class="cd" style="display:grid;gap:14px;max-width:620px"><input class="in" placeholder="Event title" value="Kochi Indie Music Fest"><select class="in"><option>Music</option><option>Comedy</option><option>Tech &amp; Startup</option><option>Sports</option></select><input class="in" type="file" multiple accept="image/*,video/*"><div class="row"><input class="in" placeholder="Venue / location" value="Marine Drive Ground, Kochi"><button class="btn g s" data-a="toast" data-t="Location verified via GPS">📍 Pick</button></div><div class="row"><input class="in" type="datetime-local"><input class="in" type="number" placeholder="Capacity" value="500"></div><b>Tier pricing (₹)</b><div class="row"><input class="in" placeholder="General" value="499"><input class="in" placeholder="Silver" value="899"><input class="in" placeholder="Gold" value="1499"></div><button class="btn" data-a="toast" data-t="Event submitted for moderation review ✔">Publish event</button></div>`,
+      'org-attendees': () => `<h2>Attendees &amp; Verification</h2><div class="grid" style="margin-bottom:16px"><div class="cd" style="display:grid;gap:12px"><h3>Check-in scanner</h3><div class="scan"></div><div class="row"><input class="in" placeholder="Ticket code (e.g. HD-1042)"><button class="btn s" data-a="toast" data-t="Checked in ✔">Check in</button></div></div>${M('Checked in', '312 / 480')}</div><div class="cd" style="overflow:auto"><div class="row sp" style="margin-bottom:12px"><h3>Tickets Issued</h3><button class="btn g s" data-a="toast" data-t="CSV exported">Export CSV</button></div><table><tr><th>Name</th><th>Tier</th><th>Code</th><th>Status</th></tr>${[['Anita J.', 'Gold', 'HD-1042', 'In'], ['Sam P.', 'General', 'HD-1043', 'Pending'], ['Leena K.', 'Silver', 'HD-1044', 'In'], ['Rahul M.', 'Gold', 'HD-1045', 'Pending']].map(r => `<tr>${r.map((c, idx) => `<td>${idx === 3 ? `<span class="pill ${c === 'In' ? 'ac' : ''}">${c}</span>` : c}</td>`).join('')}</tr>`).join('')}</table></div>`,
+      'celebrity-studio': s => {
+        const d = DB.get();
+        const info = (d.reg && d.reg[s.profileKey || s.id]) || {};
+        const cat = info.category || 'Creator & Star';
+        const rate = info.rate || 100;
+        const bio = info.bio || 'New soundtrack drops tonight! Connect on VIP call to chat 🎶';
+        return `<h2>Creator Studio</h2>
+        <div style="display:grid;gap:16px;max-width:580px">
+          <div class="cd" style="display:grid;gap:12px">
+            <div class="row sp">
+              <h3 style="margin:0">VIP Calling Profile</h3>
+              <span class="pill ok">● Visible in Celebrity Network</span>
+            </div>
+            <p class="mu" style="margin:0;font-size:13px">This information is shown to users when they view your profile in the Celebrity VIP calling section.</p>
+            <div>
+              <label class="mu" style="font-size:12px;display:block;margin-bottom:4px">Your Creator Name</label>
+              <input class="in" id="celeb_name_in" value="${esc(s.name || '')}" placeholder="Your stage or creator name">
+            </div>
+            <div class="row">
+              <div style="flex:1">
+                <label class="mu" style="font-size:12px;display:block;margin-bottom:4px">Category / Title</label>
+                <select class="in" id="celeb_cat_in">
+                  ${['Creator & Star', 'Actor', 'Musician', 'Artist', 'Influencer', 'Athlete', 'Gaming Streamer', 'Comedian', 'Fitness Coach'].map(opt => `<option value="${opt}" ${opt === cat ? 'selected' : ''}>${opt}</option>`).join('')}
+                </select>
+              </div>
+              <div style="width:140px">
+                <label class="mu" style="font-size:12px;display:block;margin-bottom:4px">VIP Rate (₹/min)</label>
+                <input class="in" type="number" id="celeb_rate_in" value="${rate}" min="10" step="10">
+              </div>
+            </div>
+            <div>
+              <label class="mu" style="font-size:12px;display:block;margin-bottom:4px">Bio / Status Message for Fans</label>
+              <textarea class="in" id="celeb_bio_in" rows="2" placeholder="Tell fans what you're up to…">${esc(bio)}</textarea>
+            </div>
+            <button class="btn" data-a="savecelebprofile">💾 Save Profile &amp; Update VIP Network</button>
+          </div>
+
+          <div class="cd" style="display:grid;gap:12px">
+            <h3 style="margin:0">Share Broadcast / Reel</h3>
+            <input class="in" type="file" accept="image/*,video/*">
+            <textarea class="in" rows="2" placeholder="Write a caption for your fans…">Behind the scenes from today's shoot 🎬 Check it out!</textarea>
+            <select class="in"><option>Visible to everyone</option><option>VIP members only</option></select>
+            <button class="btn g" data-a="toast" data-t="Post shared to your feed ✔">Post to Feed</button>
+          </div>
+        </div>`;
+      },
+      'celebrity-queue': () => `<div class="cd"><h2>VIP calls</h2>
+        <div class="row sp"><span>${ui.online ? 'Available for incoming calls' : 'Busy'}</span>
+        <button class="tg ${ui.online ? 'on' : ''}" data-a="avail" aria-label="Toggle availability"></button></div>
+        <p>Keep the app open to receive calls.</p></div>`,
+      'support-desk': () => {
+        const T = [['Payment failed', 'Anita J.', 'HD-9812'], ['Cannot connect to call', 'Sam P.', 'HD-9813'], ['Refund request', 'Leena K.', 'HD-9814']];
+        return `<div class="desk"><div class="cd"><h3 style="margin-bottom:12px">Open tickets</h3>${T.map((t, i) => `<div class="tk ${ui.tk === i ? 'on' : ''}" data-a="tk" data-i="${i}"><b>${t[0]}</b><div class="mu" style="font-size:13px">${t[1]} · ${t[2]}</div></div>`).join('')}</div><div class="cd" style="display:flex;flex-direction:column"><div class="row sp" style="border-bottom:1px solid var(--ln);padding-bottom:10px;margin-bottom:10px"><h3>${T[ui.tk][0]}</h3><span class="pill">Ticket #${ui.tk + 1}</span></div><div style="flex:1;overflow-y:auto" id="chat"><div class="msg">Hi, I paid for the ticket but did not get SMS confirmation.</div><div class="msg me">Hello! Checking your transaction details now.</div></div><div class="row" style="margin-top:12px"><input class="in" id="ci" placeholder="Type a reply…"><button class="btn" data-a="send">Send</button></div></div><div class="cd" style="display:grid;gap:12px;align-content:start"><h3>${T[ui.tk][1]}</h3><div class="mu" style="font-size:13px;line-height:1.6">Member · +91 91111 11111<br>Joined Sep 2026 · Free plan<br>Device: Android 15 (Chrome)</div><b>Recent calls</b><div class="mu" style="font-size:13px">Voice match · 4m duration<br>Voice match · 11m duration</div><button class="btn g s" data-a="toast" data-t="Account session reset">Reset Account</button><button class="btn g s" data-a="toast" data-t="Refund credited to user wallet">Issue Refund</button><button class="btn d s" data-a="toast" data-t="Escalated to SuperAdmin">Escalate to Admin</button></div></div>`;
+      },
+      'admin-overview': () => `<h2>System Overview</h2><div class="grid" style="margin-bottom:16px">${M('Active voice sessions', '248')}${M('Revenue today', '₹1.2L')}${M('Flagged alerts', '3')}</div><div class="cd"><h3 style="margin-bottom:12px">Flagged Safety Alerts</h3>${['Reel reported by 5 users for policy review', 'Abusive language detected in voice session', 'Event listing reported with unverified venue'].map(a => `<div class="row sp" style="padding:10px 0;border-bottom:1px solid var(--ln)"><span>${a}</span><button class="btn g s" data-a="toast" data-t="Incident opened for review">Review</button></div>`).join('')}</div>`,
+      'admin-users': () => {
+        const U = [['Anita Joseph', 'Member'], ['Marine Drive Events', 'Organizer'], ['Riya Menon', 'Creator'], ['Sam Philip', 'Member'], ['Support Agent', 'Support']].filter(u => (ui.f === 'all' || u[1] === ui.f) && u[0].toLowerCase().includes(ui.q.toLowerCase()));
+        return `<h2>User Governance</h2><div class="row w" style="margin-bottom:14px"><input class="in" id="uq" placeholder="Search users…" value="${esc(ui.q)}" style="max-width:260px" data-a="uq"><select class="in" id="uf" style="max-width:160px" data-a="uf">${['all', 'Member', 'Organizer', 'Creator', 'Support'].map(f => `<option ${f === ui.f ? 'selected' : ''}>${f}</option>`).join('')}</select></div><div class="cd" style="overflow:auto"><table><tr><th>Name</th><th>Role</th><th>Actions</th></tr>${U.map(u => `<tr><td><b>${u[0]}</b></td><td><span class="pill">${u[1]}</span></td><td><div class="row w"><button class="btn g s" data-a="toast" data-t="Voice match restricted for ${esc(u[0])}">Restrict voice</button><button class="btn g s" data-a="toast" data-t="Account frozen: ${esc(u[0])}">Freeze</button><button class="btn d s" data-a="ban" data-n="${esc(u[0])}">Ban</button><button class="btn g s" data-a="audit" data-n="${esc(u[0])}">Audit</button></div></td></tr>`).join('') || '<tr><td class="mu">No users found</td></tr>'}</table></div>`;
+      },
+      'admin-approvals': () => `<h2>Approvals &amp; KYC Queue</h2><div style="display:grid;gap:14px;max-width:640px">${[['Kochi Beats Co.', 'Organizer', 'Tax ID & Trade license attached'], ['Arjun Das', 'Creator', 'Official Aadhaar KYC & verified YouTube handle'], ['TechSphere India', 'Organizer', 'Corporate PAN & Infopark registration']].map(a => `<div class="cd row sp w"><div><b>${a[0]}</b><div class="mu" style="font-size:13px">${a[1]} verification · ${a[2]}</div></div><div class="row"><button class="btn s" data-a="toast" data-t="Approved ${esc(a[0])} ✔">Approve</button><button class="btn d s" data-a="toast" data-t="Rejected ${esc(a[0])}">Reject</button></div></div>`).join('')}</div>`
+    };
+
+    /* ACTIONS MAP */
+    const A = {
+      toast: t => toast(t.dataset.t),
+      dd: () => $('#dd').classList.toggle('open'),
+      out: () => {
+        const session=DB.getSession();
+        calls.bind(null);
+        DB.setSession(null);
+        directory=[];
+        ui.mode='Voice';
+        calls.api('auth/logout',{token:session.token}).catch(()=>{});
+        location.hash='login';
+      },
+      savecelebprofile: async () => {
+        const d = DB.get(), s = d.s;
+        if (!s || s.role !== 'celebrity') return;
+        const newName = ($('#celeb_name_in')?.value || s.name || '').trim();
+        const newCat = ($('#celeb_cat_in')?.value || 'Creator & Star').trim();
+        const newRate = parseInt($('#celeb_rate_in')?.value || '100', 10) || 100;
+        const newBio = ($('#celeb_bio_in')?.value || '').trim();
+
+        try {
+          const result=await calls.api('profile',{token:s.token,name:newName});
+          if(DB.getSession()?.token!==s.token) return;
+          s.name=result.name;
+        } catch(error) { return toast(error.message); }
+        if (!d.reg) d.reg = {};
+        if (s.profileKey || s.id) {
+          d.reg[s.profileKey || s.id] = {
+            ...(d.reg[s.profileKey || s.id] || {}),
+            r: 'celebrity',
+            n: newName || s.name,
+            category: newCat,
+            rate: newRate,
+            bio: newBio
+          };
+        }
+
+        DB.set(d);
+
+        CallBroker.saveCustomCreator({
+          name: newName || s.name,
+          phone: s.profileKey || s.id,
+          role: newCat,
+          category: newCat,
+          rate: newRate,
+          bio: newBio,
+          mediaType: 'Live Stream'
+        });
+
+        toast('VIP Profile saved! You are now live in the Celebrity Network ✔');
+        route();
+      },
+      close: () => modal(''),
+      setmode: t => {
+        ui.mode = t.dataset.m;
+        route();
+      },
+      match: () => calls.dial(ui.mode),
+      book: t => {
+        ui.tier = 0;
+        ui.seats = 1;
+        ui.ev = +t.dataset.i;
+        bookUI();
+      },
+      tier: t => {
+        ui.tier = +t.dataset.i;
+        bookUI();
+      },
+      seat: t => {
+        ui.seats = Math.max(1, Math.min(8, ui.seats + +t.dataset.d));
+        bookUI();
+      },
+      pay: () => {
+        modal('');
+        toast('Ticket booked successfully 🎉');
+      },
+
+      vip: t => {
+        const session=DB.getSession();
+        if (!session?.premium && !session?.previewVip) return A.premmodal();
+        const creator = getCelebrities()[+t.dataset.i];
+        if (creator) calls.dial(t.dataset.t, creator);
+      },
+
+      premmodal: () => {
+        $('#dd')?.classList.remove('open');
+        modal(`<h3>⭐ Upgrade to Premium</h3><p class="mu" style="margin:0">Upgrade to Vibzz VIP Premium to unlock direct 1-on-1 audio and video calls with preview creators.</p><button class="btn" data-a="prem">Upgrade — ₹299/month</button><button class="btn g" data-a="close">Not now</button>`);
+      },
+      prem: () => { modal(''); toast('A verified subscription is required.'); },
+      avail: () => {
+        ui.online = !ui.online;
+        DB.setSession({...DB.getSession(),available:ui.online});
+        calls.availability(ui.online);
+        route();
+        toast(ui.online ? 'Set status to Available' : 'Set status to Busy');
+      },
+      tk: t => {
+        ui.tk = +t.dataset.i;
+        route();
+      },
+      send: () => {
+        const i = $('#ci');
+        if (!i.value.trim()) return;
+        $('#chat').insertAdjacentHTML('beforeend', `<div class="msg me">${esc(i.value)}</div>`);
+        i.value = '';
+      },
+      ban: t => modal(`<h3>Ban ${t.dataset.n}?</h3><p class="mu" style="margin:0">This blocks the user from signing in and revokes their active session.</p><button class="btn d" data-a="doban" data-n="${t.dataset.n}">Confirm ban</button><button class="btn g" data-a="close">Cancel</button>`),
+      doban: t => {
+        modal('');
+        toast(`User ${t.dataset.n} banned`);
+      },
+      audit: t => modal(`<h3>Audit log · ${t.dataset.n}</h3><div class="mu" style="font-size:13px;line-height:1.8">08 Nov 10:12 · Authenticated via OTP<br>07 Nov 21:40 · Completed Voice Match (6m)<br>06 Nov 18:05 · Purchased Gold Ticket #HD-1042<br>04 Nov 09:30 · Profile verified</div><button class="btn g" style="margin-top:8px" data-a="close">Close</button>`)
+    };
+
+    function bookUI() {
+      const e = EV[ui.ev], p = e[4][ui.tier];
+      modal(`<h3>${e[0]}</h3><div class="mu" style="font-size:13px">${e[1]} · ${e[2]}</div><div style="display:grid;gap:8px;margin:8px 0">${TIERS.map((n, i) => `<div class="sel ${i === ui.tier ? 'on' : ''}" data-a="tier" data-i="${i}"><div class="row sp"><b>${n}</b><span>${e[4][i] ? '₹' + e[4][i] : 'Free'}</span></div></div>`).join('')}</div><div class="row sp"><span>Number of Seats</span><div class="row"><button class="btn g s" data-a="seat" data-d="-1">−</button><b>${ui.seats}</b><button class="btn g s" data-a="seat" data-d="1">+</button></div></div><button class="btn" data-a="pay">Confirm · ₹${p * ui.seats}</button><button class="btn g" data-a="close">Cancel</button>`);
+    }
+
+    document.addEventListener('click', e => {
+      const t = e.target.closest('[data-a]');
+      if (t && !['uq', 'uf'].includes(t.dataset.a)) {
+        A[t.dataset.a]?.(t, e);
+      } else if (e.target.hasAttribute('data-bg')) {
+        modal('');
+      }
+      if (!e.target.closest('#dd')) $('#dd')?.classList.remove('open');
+    });
+
+    document.addEventListener('input', e => {
+      if (e.target.id === 'uq') {
+        ui.q = e.target.value;
+        const p = e.target.selectionStart;
+        route();
+        const n = $('#uq');
+        if (n) { n.focus(); n.setSelectionRange(p, p); }
+      }
+    });
+
+    document.addEventListener('change', e => {
+      if (e.target.id === 'uf') {
+        ui.f = e.target.value;
+        route();
+      }
+    });
+
+    route();
+  </script>
+</body>
+</html>

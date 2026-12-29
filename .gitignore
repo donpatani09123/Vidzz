@@ -29,3 +29,13 @@ DerivedData/
 .env
 .env.local
 .env.production
+
+# Hosting source archives and local configuration
+/vibzz-public-*.tar.gz
+/.site-checkout/
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+*.keystore

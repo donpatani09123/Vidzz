@@ -122,6 +122,34 @@
       .vid-box { height: 260px; }
       .vid-pip { width: 105px; height: 80px; }
     }
+    .access{min-height:100dvh;background:radial-gradient(ellipse at 19% 44%,#251e40,transparent 55%),#101117}
+    .access header,.entry{width:min(1100px,90%);margin:auto;display:flex;align-items:center;justify-content:space-between}
+    .access header{height:80px;font-size:14px;color:#ddd6ff}
+    .entry{min-height:calc(100dvh - 100px);gap:44px;padding:22px 0 52px}
+    .intro{flex:1;min-width:0}
+    .intro h1{font-size:clamp(38px,4.5vw,66px);line-height:1.08;letter-spacing:-.055em;margin:24px 0 16px}
+    .intro em{font-style:normal;color:#b29aff}
+    .intro p{max-width:370px;color:#c3bfd4;font-size:18px}
+    .wave{height:150px;display:flex;align-items:center;gap:1%;max-width:460px}
+    .wave i{flex:1;border-radius:10px;background:linear-gradient(#d6bfff,#845aff)}
+    .signin{display:grid;gap:16px;padding:34px;width:min(440px,100%);background:#1a1c26;border:1px solid #353747;border-radius:24px;box-shadow:0 25px 65px #0003}
+    .signin h2{font-size:28px;letter-spacing:-.04em;margin:0 0 6px}
+    .signin label{font-weight:550;font-size:14px}
+    .signin label input{margin-top:8px}
+    .number{display:grid;grid-template-columns:94px 1fr;gap:10px;margin-top:-8px}
+    .signin .in,.signin .btn{min-height:48px;min-width:0;font-size:16px}
+    .signin .btn{background:#7751df;color:white}
+    .signin .btn:hover{background:#8762ef}
+    .signin .hint,.signin .foot{color:#b7b8c9;font-size:13px;margin:0}
+    .signin .foot{text-align:center}.signin a{color:#c3adff;font-weight:600}
+    .google-slot{min-height:44px;display:grid;place-items:center;color:#c2c3d2;font-size:14px;border-radius:10px;background:#252835}
+    .divider{display:flex;align-items:center;gap:12px;color:#aaaec2;font-size:13px;margin-top:20px}
+    .divider:before,.divider:after{content:'';height:1px;background:#373947;flex:1}
+    #roles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+    #roles button{background:transparent;padding:10px 4px;font-size:13px}
+    #roles .on{background:#392c5a;color:#e5dcff}
+    @media(max-width:800px){.intro{display:none}.entry{justify-content:center;align-items:flex-start;padding-top:20px}.signin{padding:24px;gap:14px}.access header{height:66px}}
+    @media(max-width:420px){.signin{padding:18px}.access header,.entry{width:94%}.number{grid-template-columns:80px 1fr}}
   </style>
 </head>
 <body>
@@ -242,23 +270,50 @@
       scrollTo(0, 0);
       $('#root').innerHTML = s ? shell(s, h) : pub(h);
       calls.bind(s);
+      const google = $('.google-slot');
+      if (google) calls.googleButton(google, session => {
+        DB.setSession(session);
+        location.hash = home(session.role);
+        route();
+      });
     }
     addEventListener('hashchange', route);
 
     /* PUBLIC SCREENS */
     const CC = ['+91', '+1', '+44', '+971', '+65'];
-    const phone = () => `<div class="row"><select class="in" id="cc" style="width:92px">${CC.map(c => `<option>${c}</option>`).join('')}</select><input class="in" id="ph" inputmode="numeric" placeholder="Mobile number" maxlength="12"></div>`;
+    function authPage(h) {
+      const signup = h === 'signup', staff = h === 'staff';
+      const title = signup ? 'Create your account' : staff ? 'Staff sign in' : 'Welcome back';
+      const roles = [['user', 'Member'], ['org', 'Organizer'], ['celebrity', 'Creator']];
+      return `<main class="access">
+        <header><a href="#home">${LOGO}</a><a href="#${signup ? 'login' : 'signup'}">${signup ? 'Log in' : 'Create account'} ↗</a></header>
+        <section class="entry">
+          <div class="intro"><div class="wave" aria-hidden="true">${Array.from({length:49},(_,i) =>
+            `<i style="height:${8 + Math.abs(Math.sin(i*.27)*Math.cos(i*.52))*105 + Math.sin(i*.12)**2*34}px"></i>`).join('')}</div>
+            <h1>Real voices.<br><em>Real connections.</em></h1>
+            <p>Meet a new friend, talk to a creator or discover events near you.</p>
+          </div>
+          <form class="signin" onsubmit="return false">
+            <h2>${title}</h2>
+            ${signup ? `<div id="roles">${roles.map(([r,name],i)=>`<button type="button" class="sel ${i ? '' : 'on'}" data-a="role" data-r="${r}">${name}</button>`).join('')}</div>` : ''}
+            ${staff ? '' : '<div id="google-area"><div class="google-slot">Continue with Google</div><div class="divider">or use your phone</div></div>'}
+            ${signup ? '<label>Full name or organization<input class="in" id="nm" autocomplete="name" placeholder="Enter your name"></label>' : ''}
+            <label for="ph">Mobile number</label>
+            <div class="number"><select class="in" id="cc" aria-label="Country code">${CC.map(c=>`<option>${c}</option>`).join('')}</select>
+            <input class="in" id="ph" type="tel" autocomplete="tel-national" placeholder="Mobile number" maxlength="12"></div>
+            <p class="hint">In this preview, your six-digit code appears on the next screen. No SMS is sent.</p>
+            <button class="btn" data-a="otp" data-m="${h}">Send OTP</button>
+            <p class="foot">${signup ? 'Already a member? <a href="#login">Log in</a>' : staff ? '<a href="#login">Member login</a>' : 'New to Vibzz? <a href="#signup">Create an account</a>'}</p>
+          </form>
+        </section></main>`;
+    }
 
     function pub(h) {
       const bar = `<div class="row sp wrap" style="padding:16px 20px;border-bottom:1px solid var(--ln)"><a href="#home" aria-label="Vibzz home">${LOGO}</a><div class="row"><a class="btn g s" href="#login">Log in</a><a class="btn s" href="#signup">Get started</a></div></div>`;
-      if (h === 'login' || h === 'staff') {
-        const st = h === 'staff';
-        return bar + `<div class="auth"><div class="cd"><h2>${st ? 'Staff sign in' : 'Welcome back'}</h2><p class="mu" style="margin:0">${st ? 'For support and admin team members only.' : 'Sign in with your mobile number.'}</p>${phone()}<button class="btn" data-a="otp" data-m="${h}">Send OTP</button>${st ? '' : `<p class="mu" style="margin:0;font-size:13px">New here? <a href="#signup" style="color:var(--ac)">Create an account</a></p><div class="cd" style="background:rgba(255,255,255,0.02);padding:10px;font-size:12px"><b style="display:block;margin-bottom:4px;color:#cbd5e1">Demo Accounts:</b><div class="mu">9111111111 (Member: Anita Joseph)<br>9333333333 (Creator: Riya Menon)<br>9222222222 (Organizer: Marine Drive)<br><span style="color:var(--ac)">Use the development code shown after requesting OTP</span></div></div>`}${st ? '<div class="cd" style="background:rgba(255,255,255,0.02);padding:10px;font-size:12px"><b style="display:block;margin-bottom:4px;color:#cbd5e1">Staff Logins:</b><div class="mu">9000000001 (Support Agent)<br>9000000002 (SuperAdmin)<br><span style="color:var(--ac)">Use the code shown after requesting OTP</span></div></div>' : ''}</div></div>`;
-      }
-      if (h === 'signup') return bar + `<div class="auth"><div class="cd"><h2>Create your account</h2><div id="roles" style="display:grid;gap:8px">${[['user', 'Member', 'Meet people, join events, call creators'], ['org', 'Organizer', 'Host events and sell tickets'], ['celebrity', 'Creator', 'Share media and take VIP calls']].map((r, i) => `<div class="sel ${i ? '' : 'on'}" data-a="role" data-r="${r[0]}"><b>${r[1]}</b><div class="mu" style="font-size:13px">${r[2]}</div></div>`).join('')}</div><input class="in" id="nm" placeholder="Full name or organization">${phone()}<button class="btn" data-a="otp" data-m="signup">Send OTP</button><p class="mu" style="margin:0;font-size:13px">Have an account? <a href="#login" style="color:var(--ac)">Log in</a></p></div></div>`;
+      if (h !== 'home') return authPage(h);
       return bar + `<div class="wrap"><div class="hero"><span class="pill ac">Voice · Video · Events · Creators</span><h1 style="margin-top:18px">Real voices.<br><em>Real connections.</em></h1><p class="mu" style="max-width:520px;margin:0 auto 24px">Vibzz lets you meet someone new in voice and video chat, discover local events, and connect 1-on-1 with verified creators.</p><a class="btn" href="#signup">Create free account</a></div>
       <div class="grid">${[['Random Voice & Video Match', 'One tap connects you with a friendly stranger for a live audio or HD video chat.'], ['Local Events', 'Browse and book tickets for gigs and festivals happening close to you.'], ['VIP Connect', 'Premium members can call verified celebrities and creators directly.'], ['For Organizers', 'Create events, track ticket sales and verify guests with QR check-in.'], ['For Creators', 'Share reels and photos and earn from direct VIP audio & video calls.'], ['Safe by Design', 'Verified profiles, community guidelines and around-the-clock moderation.']].map(c => `<div class="cd"><h3>${c[0]}</h3><p class="mu" style="margin:0">${c[1]}</p></div>`).join('')}</div>
-      <div class="row sp" style="padding:40px 0 20px;border-top:1px solid var(--ln);margin-top:50px"><span class="mu">© 2026 Vibzz · Running Live on GitHub Public Server</span><a class="mu" href="#staff" style="font-size:13px">Staff Portal</a></div></div>`;
+      <div class="row sp" style="padding:40px 0 20px;border-top:1px solid var(--ln);margin-top:50px"><span class="mu">© 2026 Vibzz</span><a class="mu" href="#staff" style="font-size:13px">Staff Portal</a></div></div>`;
     }
 
     /* SHELL */
@@ -478,6 +533,7 @@
       role: t => {
         document.querySelectorAll('[data-r]').forEach(e => e.classList.toggle('on', e === t));
         pend.role = t.dataset.r;
+        $('#google-area').hidden = pend.role !== 'user';
       },
       otp: async t => {
         const p = $('#ph').value.replace(/\D/g, ''), m = t.dataset.m;
@@ -496,7 +552,7 @@
           const data = await calls.api('auth/otp/request', { phoneNumber: p });
           pend.demo = data.devOtp;
         } catch (e) { return toast(e.message); }
-        modal(`<h3>Verify OTP</h3><p class="mu" style="margin:0">${pend.demo ? 'Development OTP ' + esc(pend.demo) : 'Enter the code sent to'} · ${$('#cc').value} ${p}</p><input class="in otp" id="otpv" inputmode="numeric" maxlength="6" placeholder="······" autofocus><button class="btn" data-a="verify">Verify &amp; continue</button><button class="btn g" data-a="close">Cancel</button>`);
+        modal(`<h3>Verify OTP</h3><p class="mu" style="margin:0">${pend.demo ? 'Your preview code is <strong style="color:var(--tx);letter-spacing:3px">' + esc(pend.demo) + '</strong>. It expires in 2 minutes.' : 'Enter the code sent to ' + esc(p)}</p><input class="in otp" id="otpv" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="······" autofocus><button class="btn" data-a="verify">Verify &amp; continue</button><button class="btn g" data-a="close">Cancel</button>`);
       },
       verify: async () => {
         if (!/^\d{6}$/.test($('#otpv').value)) return toast('Enter all 6 digits');

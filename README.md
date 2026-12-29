@@ -1,5 +1,17 @@
 # Friends & Events Multi-Platform Ecosystem
 
+## Public website
+
+[Open Vibzz](https://vibzz-connect.slateflask128.chatgpt.site/#login) · [Deployment runs](https://github.com/donpatani09123/Vidzz/actions/workflows/publish-site.yml)
+
+Edit the website in [vibzz-public](vibzz-public/). Commit and push to the main branch of donpatani09123/Vidzz. GitHub Actions installs the locked dependencies, builds the website, runs the tests and publishes the browser files to the same URL. A local save alone stays on your computer. Reload an open page after the workflow finishes.
+
+- Run `npm --prefix vibzz-public ci` and `npm --prefix vibzz-public test` to check a change locally with Node 24.
+- The website bundle contains the HTML, CSS, SVG, browser scripts and Supabase browser SDK listed in [build.mjs](vibzz-public/build.mjs). The workflow uses a short-lived GitHub identity tied to the main branch and bundle contents. It verifies each live file and its `X-Vibzz-Revision` response header. No hosting password or database secret is needed in GitHub.
+- Revert a website change by reverting its commit on main and pushing again. Older workflow runs cannot overwrite newer releases. The Actions page also supports a manual run on main.
+- The hosted Worker, database migrations and provider configuration have a separate release process. Publish Worker changes through the existing Sites project from a separate hosting checkout, preserving its manifest and environment. See [authentication setup](vibzz-public/AUTH.md).
+- The root HTML demo, Next.js web client, standalone backend and native apps have their own builds. They are tracked here and are separate from the public website bundle.
+
 See [Live calling setup and tests](CALLING.md) for the current development build and mobile requirements.
 
 ---

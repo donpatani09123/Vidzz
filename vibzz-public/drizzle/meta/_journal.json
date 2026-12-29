@@ -1,0 +1,1 @@
+{"version": "7", "dialect": "sqlite", "entries": [{"idx": 0, "version": "6", "when": 1797703789231, "tag": "0000_preview", "breakpoints": true}, {"idx": 1, "version": "6", "when": 1797704800123, "tag": "0001_profiles", "breakpoints": true}, {"idx": 2, "version": "6", "when": 1797811500000, "tag": "0002_web_release", "breakpoints": true}]}

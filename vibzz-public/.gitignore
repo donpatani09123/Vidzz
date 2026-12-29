@@ -1,0 +1,6 @@
+node_modules/
+.env
+.env.*
+*.log
+.sites-runtime/
+/dist/web.json

@@ -273,6 +273,15 @@ export default function VibzzApp() {
     return () => document.removeEventListener('click', handleClick);
   }, []);
 
+  const googleSlot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!mounted || session || !googleSlot.current) return;
+    calls.current?.googleButton(googleSlot.current, (member: Session) => {
+      saveSession(member);
+      navigateTo('app-match');
+    });
+  }, [mounted, route, signupRole, session]);
+
   if (!mounted) return null;
 
   // Sign out handler
@@ -430,7 +439,7 @@ export default function VibzzApp() {
       </header>
     );
 
-    const PhoneInput = () => (
+    const phoneInput = (
       <div className="row">
         <select
           className="in"
@@ -504,8 +513,10 @@ export default function VibzzApp() {
           <div className="auth">
             <div className="cd">
               <h2>Welcome back</h2>
-              <p className="mu" style={{ margin: 0 }}>Sign in with your registered mobile number.</p>
-              <PhoneInput />
+              <div ref={googleSlot} className="text-center mu text-sm">Continue with Google</div>
+              <label>Mobile number</label>
+              {phoneInput}
+              <p className="mu text-sm">Your six-digit preview code appears on the next screen. No SMS is sent.</p>
               <button className="btn" onClick={() => handleSendOtp('login')}>
                 Send OTP
               </button>
@@ -519,15 +530,7 @@ export default function VibzzApp() {
                   Create an account
                 </button>
               </p>
-              <div className="cd p-3 mt-2" style={{ background: 'rgba(255,255,255,0.02)', fontSize: '12px' }}>
-                <b className="block mb-1 text-slate-300">Quick Demo Accounts:</b>
-                <div className="flex flex-col gap-1 mu">
-                  <div>• Member: <span className="text-slate-200">9111111111</span> (Anita)</div>
-                  <div>• Organizer: <span className="text-slate-200">9222222222</span> (Marine Drive)</div>
-                  <div>• Creator: <span className="text-slate-200">9333333333</span> (Riya Menon)</div>
-                  <div className="text-xs text-purple-400 mt-1">Use the development code shown after requesting OTP</div>
-                </div>
-              </div>
+
             </div>
           </div>
         )}
@@ -537,6 +540,7 @@ export default function VibzzApp() {
           <div className="auth">
             <div className="cd">
               <h2>Create your account</h2>
+              {signupRole === 'user' && <div ref={googleSlot} className="text-center mu text-sm">Continue with Google</div>}
               <div style={{ display: 'grid', gap: '8px' }}>
                 {[
                   ['user', 'Member', 'Meet people, join events, call creators'],
@@ -559,7 +563,8 @@ export default function VibzzApp() {
                 value={signupName}
                 onChange={(e) => setSignupName(e.target.value)}
               />
-              <PhoneInput />
+              {phoneInput}
+              <p className="mu text-sm">Your six-digit preview code appears on the next screen. No SMS is sent.</p>
               <button className="btn" onClick={() => handleSendOtp('signup')}>
                 Send OTP
               </button>
@@ -583,18 +588,12 @@ export default function VibzzApp() {
             <div className="cd">
               <h2>Staff sign in</h2>
               <p className="mu" style={{ margin: 0 }}>For support agents and platform administrators only.</p>
-              <PhoneInput />
+              {phoneInput}
+              <p className="mu text-sm">Your six-digit preview code appears on the next screen. No SMS is sent.</p>
               <button className="btn" onClick={() => handleSendOtp('staff')}>
                 Send OTP
               </button>
-              <div className="cd p-3 mt-2" style={{ background: 'rgba(255,255,255,0.02)', fontSize: '12px' }}>
-                <b className="block mb-1 text-slate-300">Staff Credentials:</b>
-                <div className="flex flex-col gap-1 mu">
-                  <div>• Support Agent: <span className="text-slate-200">9000000001</span></div>
-                  <div>• SuperAdmin: <span className="text-slate-200">9000000002</span></div>
-                  <div className="text-xs text-purple-400 mt-1">Use the code shown after requesting OTP</div>
-                </div>
-              </div>
+
             </div>
           </div>
         )}
@@ -605,7 +604,7 @@ export default function VibzzApp() {
             <div className="cd">
               <h3>Verify OTP</h3>
               <p className="mu" style={{ margin: 0 }}>
-                {demoCode ? 'Development OTP ' + demoCode : 'Enter the code sent to ' + phoneCountry + pendingOtp.phone}
+                {demoCode ? 'Your preview code is ' + demoCode + '. It expires in 2 minutes.' : 'Enter the code sent to ' + phoneCountry + pendingOtp.phone}
               </p>
               <input
                 className="in otp"

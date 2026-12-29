@@ -1,3 +1,4 @@
+import { OAuth2Client } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config';
@@ -10,6 +11,7 @@ export class AuthService {
    */
   public static requestOtp(phoneNumber: string): { message: string; devOtp?: string } {
     const formattedPhone = phoneNumber.trim();
+    if (!/^\+?\d{7,15}$/.test(formattedPhone)) throw new Error('Enter a valid phone number');
     // Deterministic dev OTP for known test numbers, or random 6-digit OTP
     const code = formattedPhone.startsWith('+1000') || formattedPhone.startsWith('+1987') 
       ? '123456' 
@@ -18,10 +20,10 @@ export class AuthService {
     const expiresAt = Date.now() + config.otpTtlSeconds * 1000;
     DataStore.otps.set(formattedPhone, { code, expiresAt });
 
-    console.log(`[SMS Gateway] Dispatched OTP code [${code}] to destination: ${formattedPhone}`);
+
 
     return {
-      message: 'OTP sent successfully via SMS',
+      message: 'Development code created',
       devOtp: code // Exposed for development / automated testing convenience
     };
   }
@@ -31,6 +33,7 @@ export class AuthService {
    */
   public static verifyOtp(phoneNumber: string, code: string, requestedRole: UserRole = UserRole.NORMAL): AuthResponseDto {
     const formattedPhone = phoneNumber.trim();
+    if (!/^\+?\d{7,15}$/.test(formattedPhone)) throw new Error('Enter a valid phone number');
     const record = DataStore.otps.get(formattedPhone);
 
     if (!record) {
@@ -81,6 +84,29 @@ export class AuthService {
       });
     }
 
+    return this.issueSession(user);
+  }
+
+  private static readonly google = new OAuth2Client();
+
+  public static async googleLogin(credential: string): Promise<AuthResponseDto> {
+    const audience = process.env.GOOGLE_CLIENT_ID;
+    if (!audience || !credential) throw new Error('Google sign-in unavailable');
+    const ticket = await this.google.verifyIdToken({ idToken: credential, audience });
+    const claims = ticket.getPayload();
+    if (!claims?.sub || !claims.email_verified || !claims.email) throw new Error('Unverified account');
+    const id = 'google-' + claims.sub;
+    let user = DataStore.users.get(id);
+    if (!user) {
+      user = { id, phoneNumber: '', role: UserRole.NORMAL, tier: AccountTier.FREE,
+        isVerified: true, isBlocked: false, createdAt: new Date().toISOString() };
+      DataStore.users.set(id, user);
+      DataStore.profiles.set(id, { userId: id, fullName: claims.name || 'Member', callAvailable: true });
+    }
+    return this.issueSession(user);
+  }
+
+  private static issueSession(user: User): AuthResponseDto {
     if (user.isBlocked) {
       throw new Error('Account suspended by platform administration.');
     }
