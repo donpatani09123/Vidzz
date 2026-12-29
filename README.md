@@ -4,7 +4,15 @@
 
 [Open Vibzz](https://vibzz-connect.slateflask128.chatgpt.site/#login) · [Deployment runs](https://github.com/donpatani09123/Vidzz/actions/workflows/publish-site.yml)
 
-Edit the website in [vibzz-public](vibzz-public/). Commit and push to the main branch of donpatani09123/Vidzz. GitHub Actions installs the locked dependencies, builds the website, runs the tests and publishes the browser files to the same URL. A local save alone stays on your computer. Reload an open page after the workflow finishes.
+Edit the website in [vibzz-public](vibzz-public/). GitHub Actions installs the locked dependencies, builds the website, runs the tests and publishes the browser files to the same URL after a push to main. Reload an open page after the workflow finishes.
+
+### Saving on the configured Windows PC
+
+The **Vidzz Auto Push** scheduled task starts at sign-in. It checks this checkout every five seconds and groups saves after 15 seconds of inactivity. It automatically commits and pushes eligible source and documentation on main. Other computers still need a normal Git push. The installed copy lives in `.git/vidzz-sync` and the source is in [tools/vidzz-sync](tools/vidzz-sync/watch.cjs).
+
+This repository is public. Keep secrets in ignored environment files. The watcher skips common secret patterns, hidden files, binary assets, workflows, generated directories, large changes and unsupported file types. It pauses for staged changes, other branches, conflicting history or active Git operations. It retries failed pushes without force-pushing.
+
+Check `.git/vidzz-sync/activity.log` for status. Create an empty `.git/vidzz-sync/PAUSE` file to pause automatic publication and remove it to resume. To turn it off permanently, end and disable **Vidzz Auto Push** in Windows Task Scheduler.
 
 - Run `npm --prefix vibzz-public ci` and `npm --prefix vibzz-public test` to check a change locally with Node 24.
 - The website bundle contains the HTML, CSS, SVG, browser scripts and Supabase browser SDK listed in [build.mjs](vibzz-public/build.mjs). The workflow uses a short-lived GitHub identity tied to the main branch and bundle contents. It verifies each live file and its `X-Vibzz-Revision` response header. No hosting password or database secret is needed in GitHub.
